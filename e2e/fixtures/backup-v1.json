@@ -1,0 +1,445 @@
+{
+  "version": 1,
+  "exportedAt": "2026-10-03T12:00:00.000Z",
+  "logs": [
+    {
+      "id": "legacy-pain-1",
+      "date": "2026-10-01",
+      "at": "2026-10-01T06:00:00.000Z",
+      "values": [
+        0,
+        3,
+        7
+      ],
+      "context": "spacer",
+      "note": "Notatka pomiaru"
+    },
+    {
+      "id": "legacy-pain-2",
+      "date": "2026-10-02",
+      "at": "2026-10-02T06:30:00.000Z",
+      "values": [
+        1,
+        4,
+        8
+      ],
+      "context": "spoczynek",
+      "note": ""
+    }
+  ],
+  "sessions": [
+    {
+      "id": "legacy-active",
+      "started": "2026-10-03T10:00:00.000Z",
+      "note": "",
+      "ruleVersion": "0.1-conservative",
+      "prescribed": [
+        {
+          "exerciseId": "calf",
+          "dose": {
+            "weight": 0,
+            "reps": 4
+          }
+        },
+        {
+          "exerciseId": "rdl",
+          "dose": {
+            "weight": 2.5,
+            "reps": 6
+          }
+        },
+        {
+          "exerciseId": "curl",
+          "dose": {
+            "weight": 5,
+            "reps": 8
+          }
+        },
+        {
+          "exerciseId": "extension",
+          "dose": {
+            "weight": 7.5,
+            "reps": 8
+          }
+        }
+      ],
+      "sets": [
+        {
+          "exerciseId": "calf",
+          "side": "L",
+          "index": 0,
+          "weight": 0,
+          "reps": 4,
+          "done": true
+        },
+        {
+          "exerciseId": "calf",
+          "side": "L",
+          "index": 1,
+          "weight": 0,
+          "reps": 4,
+          "done": false
+        },
+        {
+          "exerciseId": "calf",
+          "side": "L",
+          "index": 2,
+          "weight": 0,
+          "reps": 4,
+          "done": false
+        },
+        {
+          "exerciseId": "calf",
+          "side": "P",
+          "index": 0,
+          "weight": 0,
+          "reps": 4,
+          "done": false
+        },
+        {
+          "exerciseId": "calf",
+          "side": "P",
+          "index": 1,
+          "weight": 0,
+          "reps": 4,
+          "done": false
+        },
+        {
+          "exerciseId": "calf",
+          "side": "P",
+          "index": 2,
+          "weight": 0,
+          "reps": 4,
+          "done": false
+        },
+        {
+          "exerciseId": "rdl",
+          "side": "both",
+          "index": 0,
+          "weight": 2.5,
+          "reps": 6,
+          "done": false
+        },
+        {
+          "exerciseId": "rdl",
+          "side": "both",
+          "index": 1,
+          "weight": 2.5,
+          "reps": 6,
+          "done": false
+        },
+        {
+          "exerciseId": "rdl",
+          "side": "both",
+          "index": 2,
+          "weight": 2.5,
+          "reps": 6,
+          "done": false
+        },
+        {
+          "exerciseId": "curl",
+          "side": "L",
+          "index": 0,
+          "weight": 5,
+          "reps": 8,
+          "done": false
+        },
+        {
+          "exerciseId": "curl",
+          "side": "L",
+          "index": 1,
+          "weight": 5,
+          "reps": 8,
+          "done": false
+        },
+        {
+          "exerciseId": "curl",
+          "side": "L",
+          "index": 2,
+          "weight": 5,
+          "reps": 8,
+          "done": false
+        },
+        {
+          "exerciseId": "curl",
+          "side": "P",
+          "index": 0,
+          "weight": 5,
+          "reps": 8,
+          "done": false
+        },
+        {
+          "exerciseId": "curl",
+          "side": "P",
+          "index": 1,
+          "weight": 5,
+          "reps": 8,
+          "done": false
+        },
+        {
+          "exerciseId": "curl",
+          "side": "P",
+          "index": 2,
+          "weight": 5,
+          "reps": 8,
+          "done": false
+        },
+        {
+          "exerciseId": "extension",
+          "side": "L",
+          "index": 0,
+          "weight": 7.5,
+          "reps": 8,
+          "done": false
+        },
+        {
+          "exerciseId": "extension",
+          "side": "L",
+          "index": 1,
+          "weight": 7.5,
+          "reps": 8,
+          "done": false
+        },
+        {
+          "exerciseId": "extension",
+          "side": "L",
+          "index": 2,
+          "weight": 7.5,
+          "reps": 8,
+          "done": false
+        },
+        {
+          "exerciseId": "extension",
+          "side": "P",
+          "index": 0,
+          "weight": 7.5,
+          "reps": 8,
+          "done": false
+        },
+        {
+          "exerciseId": "extension",
+          "side": "P",
+          "index": 1,
+          "weight": 7.5,
+          "reps": 8,
+          "done": false
+        },
+        {
+          "exerciseId": "extension",
+          "side": "P",
+          "index": 2,
+          "weight": 7.5,
+          "reps": 8,
+          "done": false
+        }
+      ]
+    },
+    {
+      "id": "legacy-finished",
+      "started": "2026-10-01T10:00:00.000Z",
+      "note": "Notatka treningu",
+      "ruleVersion": "0.1-conservative",
+      "prescribed": [
+        {
+          "exerciseId": "calf",
+          "dose": {
+            "weight": 0,
+            "reps": 4
+          }
+        },
+        {
+          "exerciseId": "rdl",
+          "dose": {
+            "weight": 2.5,
+            "reps": 6
+          }
+        },
+        {
+          "exerciseId": "curl",
+          "dose": {
+            "weight": 5,
+            "reps": 8
+          }
+        },
+        {
+          "exerciseId": "extension",
+          "dose": {
+            "weight": 7.5,
+            "reps": 8
+          }
+        }
+      ],
+      "sets": [
+        {
+          "exerciseId": "calf",
+          "side": "L",
+          "index": 0,
+          "weight": 0,
+          "reps": 4,
+          "done": true
+        },
+        {
+          "exerciseId": "calf",
+          "side": "L",
+          "index": 1,
+          "weight": 0,
+          "reps": 4,
+          "done": true
+        },
+        {
+          "exerciseId": "calf",
+          "side": "L",
+          "index": 2,
+          "weight": 0,
+          "reps": 4,
+          "done": true
+        },
+        {
+          "exerciseId": "calf",
+          "side": "P",
+          "index": 0,
+          "weight": 0,
+          "reps": 4,
+          "done": true
+        },
+        {
+          "exerciseId": "calf",
+          "side": "P",
+          "index": 1,
+          "weight": 0,
+          "reps": 4,
+          "done": true
+        },
+        {
+          "exerciseId": "calf",
+          "side": "P",
+          "index": 2,
+          "weight": 0,
+          "reps": 4,
+          "done": true
+        },
+        {
+          "exerciseId": "rdl",
+          "side": "both",
+          "index": 0,
+          "weight": 2.5,
+          "reps": 6,
+          "done": true
+        },
+        {
+          "exerciseId": "rdl",
+          "side": "both",
+          "index": 1,
+          "weight": 2.5,
+          "reps": 6,
+          "done": true
+        },
+        {
+          "exerciseId": "rdl",
+          "side": "both",
+          "index": 2,
+          "weight": 2.5,
+          "reps": 6,
+          "done": true
+        },
+        {
+          "exerciseId": "curl",
+          "side": "L",
+          "index": 0,
+          "weight": 5,
+          "reps": 8,
+          "done": true
+        },
+        {
+          "exerciseId": "curl",
+          "side": "L",
+          "index": 1,
+          "weight": 5,
+          "reps": 8,
+          "done": true
+        },
+        {
+          "exerciseId": "curl",
+          "side": "L",
+          "index": 2,
+          "weight": 5,
+          "reps": 8,
+          "done": true
+        },
+        {
+          "exerciseId": "curl",
+          "side": "P",
+          "index": 0,
+          "weight": 5,
+          "reps": 8,
+          "done": true
+        },
+        {
+          "exerciseId": "curl",
+          "side": "P",
+          "index": 1,
+          "weight": 5,
+          "reps": 8,
+          "done": true
+        },
+        {
+          "exerciseId": "curl",
+          "side": "P",
+          "index": 2,
+          "weight": 5,
+          "reps": 8,
+          "done": true
+        },
+        {
+          "exerciseId": "extension",
+          "side": "L",
+          "index": 0,
+          "weight": 7.5,
+          "reps": 8,
+          "done": true
+        },
+        {
+          "exerciseId": "extension",
+          "side": "L",
+          "index": 1,
+          "weight": 7.5,
+          "reps": 8,
+          "done": true
+        },
+        {
+          "exerciseId": "extension",
+          "side": "L",
+          "index": 2,
+          "weight": 7.5,
+          "reps": 8,
+          "done": true
+        },
+        {
+          "exerciseId": "extension",
+          "side": "P",
+          "index": 0,
+          "weight": 7.5,
+          "reps": 8,
+          "done": true
+        },
+        {
+          "exerciseId": "extension",
+          "side": "P",
+          "index": 1,
+          "weight": 7.5,
+          "reps": 8,
+          "done": true
+        },
+        {
+          "exerciseId": "extension",
+          "side": "P",
+          "index": 2,
+          "weight": 7.5,
+          "reps": 8,
+          "done": true
+        }
+      ],
+      "ended": "2026-10-01T11:00:00.000Z"
+    }
+  ]
+}

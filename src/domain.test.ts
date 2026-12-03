@@ -104,3 +104,30 @@ describe("Monitor bólu", () => {
     ).toEqual(logs);
   });
 });
+
+it("rozróżnia brak pomiaru i zero przy zmiennej kolejności okolic", async () => {
+  const {
+    painValue,
+    logSchema,
+    profileSchema,
+    upperTemplate,
+    sessionSchema,
+    visibleSets,
+  } = await import("./domain");
+  const old = log("2026-11-02", [0, 3, 5]);
+  expect(painValue(old, 0)).toBe(0);
+  expect(painValue(old, 5)).toBeUndefined();
+  const upper = logSchema.parse({ ...old, siteIds: [5, 0], values: [7, 0] });
+  expect(painValue(upper, 5)).toBe(7);
+  expect(painValue(upper, 0)).toBe(0);
+  expect(logSchema.safeParse({ ...upper, siteIds: [5, 5] }).success).toBe(
+    false,
+  );
+  expect(logSchema.safeParse({ ...upper, values: [1] }).success).toBe(false);
+  expect(
+    profileSchema.safeParse({ id: "profile", monitoredSites: [] }).success,
+  ).toBe(false);
+  const training = newSession({}, undefined, upperTemplate());
+  expect(visibleSets(training)).toHaveLength(14);
+  expect(sessionSchema.safeParse(training).success).toBe(true);
+});

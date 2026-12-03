@@ -1,5 +1,39 @@
 import { z } from "zod";
-export const sites = ["Achilles", "PHT", "Czworogłowy"];
+// Indeksy pierwszych trzech okolic są stałe dla zgodności ze starymi wpisami.
+export const sites = [
+  "Achilles",
+  "PHT",
+  "Czworogłowy",
+  "Szyja — mostkowo-obojczykowo-sutkowy (MOS)",
+  "Piersiowy / okolica obojczyka",
+  "Czworoboczny",
+  "Bark / stożek rotatorów",
+  "Biceps",
+  "Triceps",
+  "Łokieć — strona boczna",
+  "Łokieć — strona przyśrodkowa",
+  "Nadgarstek / przedramię",
+];
+export const defaultMonitoredSites = [0, 1, 2, 3, 4, 5];
+const siteIdSchema = z
+  .number()
+  .int()
+  .min(0)
+  .max(sites.length - 1);
+export const monitoredSitesSchema = z
+  .array(siteIdSchema)
+  .min(1)
+  .max(sites.length)
+  .refine((ids) => new Set(ids).size === ids.length, "Powtórzone okolice");
+export const profileSchema = z.object({
+  id: z.literal("profile"),
+  monitoredSites: monitoredSitesSchema,
+});
+export type Profile = z.infer<typeof profileSchema>;
+export const defaultProfile = (): Profile => ({
+  id: "profile",
+  monitoredSites: [...defaultMonitoredSites],
+});
 import {
   exercises,
   exerciseCatalog,
@@ -60,14 +94,36 @@ export function defaultTemplate(): WorkoutTemplate {
   };
 }
 const painSchema = z.number().int().min(0).max(10);
-export const logSchema = z.object({
-  id: z.string(),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  at: z.string().datetime(),
-  values: z.array(painSchema).length(3),
-  context: z.string().max(100),
-  note: z.string().max(2000),
-});
+export const logSchema = z
+  .object({
+    id: z.string(),
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    at: z.string().datetime(),
+    values: z.array(painSchema).min(1).max(sites.length),
+    siteIds: monitoredSitesSchema.optional(),
+    context: z.string().max(100),
+    note: z.string().max(2000),
+  })
+  .superRefine((log, ctx) => {
+    if (
+      log.siteIds
+        ? log.siteIds.length !== log.values.length
+        : log.values.length !== 3
+    )
+      ctx.addIssue({
+        code: "custom",
+        message: "Oceny muszą odpowiadać zapisanym okolicom",
+      });
+  });
+export function logSiteIds(log: PainLog): number[] {
+  return log.siteIds ?? [0, 1, 2];
+}
+export function painValue(
+  log: PainLog | undefined,
+  site: number,
+): number | undefined {
+  return log ? log.values[logSiteIds(log).indexOf(site)] : undefined;
+}
 export type PainLog = z.infer<typeof logSchema>;
 export const setSchema = z.object({
   exerciseId: exerciseIdSchema,
@@ -180,15 +236,18 @@ export function validateHistoricalSession(
 }
 export const backupSchema = z
   .object({
-    version: z.union([z.literal(1), z.literal(2)]),
+    version: z.union([z.literal(1), z.literal(2), z.literal(3)]),
     templates: z.array(templateSchema).max(200).optional(),
+    profile: profileSchema.optional(),
     exportedAt: z.string().datetime(),
     logs: z.array(logSchema).max(30000),
     sessions: z.array(sessionSchema).max(10000),
   })
   .superRefine((data, ctx) => {
-    if (data.version === 2 && !data.templates)
+    if (data.version >= 2 && !data.templates)
       ctx.addIssue({ code: "custom", message: "Brak planów w kopii" });
+    if (data.version === 3 && !data.profile)
+      ctx.addIssue({ code: "custom", message: "Brak profilu w kopii" });
     if (
       data.templates &&
       new Set(data.templates.map((t) => t.id)).size !== data.templates.length
@@ -309,5 +368,28 @@ export function replaceSessionExercise(
         ? replacement.sets.filter((s) => s.exerciseId === to)
         : session.sets.filter((s) => s.exerciseId === entry.exerciseId),
     ),
+  };
+}
+
+// Neutralne obciążenia: własne kilogramy użytkownik wpisuje lokalnie.
+export function upperTemplate(): WorkoutTemplate {
+  return {
+    id: "upper-plan",
+    name: "Góra — plan startowy",
+    entries: [
+      ["hammer-chest-press", 10],
+      ["incline-bench-row", 10],
+      ["biceps-curl", 10],
+      ["triceps-pushdown-single", 12],
+      ["external-rotation", 10],
+      ["y-raises", 8],
+      ["wall-slides", 8],
+    ].map(([exerciseId, reps]) => ({
+      exerciseId: String(exerciseId),
+      sets: 2,
+      weight: 0,
+      reps: Number(reps),
+      note: "",
+    })),
   };
 }

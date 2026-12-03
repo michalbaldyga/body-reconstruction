@@ -12,8 +12,8 @@ import {
 
 describe("Szablony i sesje", () => {
   it("ma pełną bazę i unikalne identyfikatory", () => {
-    expect(exerciseCatalog).toHaveLength(30);
-    expect(new Set(exerciseCatalog.map((e) => e.id)).size).toBe(30);
+    expect(exerciseCatalog).toHaveLength(49);
+    expect(new Set(exerciseCatalog.map((e) => e.id)).size).toBe(49);
   });
   it("tworzy zmienną liczbę serii i zachowuje kopię szablonu", () => {
     const template = {

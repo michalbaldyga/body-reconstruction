@@ -57,7 +57,7 @@ it("eksportuje i przywraca plany razem z niezależną sesją", async () => {
   await importBackup(backup);
   expect(await db.templates.toArray()).toEqual([template]);
   expect((await db.sessions.get(session.id))?.planName).toBe("Lower A");
-  expect(backup.version).toBe(2);
+  expect(backup.version).toBe(3);
 });
 
 it("importuje kopię v1 i dodaje plan początkowy bez zmiany historii", async () => {
@@ -96,3 +96,40 @@ it("nie usuwa danych po błędnym planie w kopii v2", async () => {
   ).rejects.toThrow();
   expect(await db.templates.get("keep")).toBeDefined();
 });
+
+it("przenosi wybór okolic i ich identyfikatory w kopii v3", async () => {
+  await db.settings.put({ id: "profile", monitoredSites: [5, 0] });
+  await db.logs.put({
+    id: "upper",
+    date: "2026-10-01",
+    at: "2026-10-01T06:00:00.000Z",
+    siteIds: [5, 0],
+    values: [7, 0],
+    context: "spoczynek",
+    note: "",
+  });
+  const backup = await exportBackup();
+  await db.settings.put({ id: "profile", monitoredSites: [1] });
+  await importBackup(backup);
+  expect((await db.settings.get("profile"))?.monitoredSites).toEqual([5, 0]);
+  expect((await db.logs.get("upper"))?.values).toEqual([7, 0]);
+});
+
+for (const version of [1, 2]) {
+  it(`odtwarza kopię wyeksportowaną przez oryginalną wersję v${version}`, async () => {
+    const { readFile } = await import("node:fs/promises");
+    const old = JSON.parse(
+      await readFile(
+        new URL(`../e2e/fixtures/backup-v${version}.json`, import.meta.url),
+        "utf8",
+      ),
+    );
+    await importBackup(old);
+    const restored = await exportBackup();
+    expect(restored.logs).toEqual(old.logs);
+    expect(restored.sessions).toEqual(old.sessions);
+    if (version === 2) expect(restored.templates).toEqual(old.templates);
+    expect(restored.version).toBe(3);
+    expect(restored.profile.monitoredSites).toEqual([0, 1, 2, 3, 4, 5]);
+  });
+}

@@ -3,6 +3,10 @@ import { createRoot } from "react-dom/client";
 import { db, exportBackup, importBackup } from "./db";
 import {
   sites,
+  defaultProfile,
+  profileSchema,
+  painValue,
+  logSiteIds,
   exerciseCatalog,
   defaultTemplate,
   templateSchema,
@@ -54,9 +58,11 @@ function App() {
     [busy, setBusy] = useState(false);
   const [date, setDate] = useState(day(new Date())),
     [time, setTime] = useState("08:00"),
-    [pain, setPain] = useState(["", "", ""]),
+    [pain, setPain] = useState<string[]>(sites.map(() => "")),
     [context, setContext] = useState("spacer"),
     [note, setNote] = useState("");
+  const [profile, setProfile] = useState(defaultProfile);
+  const selectedSites = profile.monitoredSites;
   const [templates, setTemplates] = useState<WorkoutTemplate[]>([]);
   const [workout, setWorkout] = useState<WorkoutTemplate>(defaultTemplate);
   const [planDirty, setPlanDirty] = useState(false);
@@ -71,6 +77,7 @@ function App() {
     setPlanDirty(false);
     if (editing && !confirm("Odrzucić niezapisane zmiany treningu?")) return;
     setEditing(null);
+    if (next === "Dziennik") editDate(date);
     setTab(next);
     setNotice("");
     setError("");
@@ -139,7 +146,7 @@ function App() {
       const current = logs.find((l) => l.date === date);
       if (current && confirm("Usunąć pomiar bólu z tego dnia?")) {
         await db.logs.delete(current.id);
-        setPain(["", "", ""]);
+        setPain(sites.map(() => ""));
         setNotice("Pomiar usunięty.");
       }
     });
@@ -147,6 +154,7 @@ function App() {
   async function refresh() {
     const stored = await db.sessions.orderBy("started").toArray();
     setLogs(await db.logs.orderBy("date").toArray());
+    setProfile((await db.settings.get("profile")) ?? defaultProfile());
     setSessions(stored);
     const savedTemplates = await db.templates.toArray();
     setTemplates(savedTemplates);
@@ -196,7 +204,12 @@ function App() {
   function editDate(value: string) {
     setDate(value);
     const l = logs.find((x) => x.date === value);
-    setPain(l ? l.values.map(String) : ["", "", ""]);
+    setPain(
+      sites.map((_, i) => {
+        const value = painValue(l, i);
+        return value === undefined ? "" : String(value);
+      }),
+    );
     setContext(l?.context || "spacer");
     setNote(l?.note || "");
     if (l) setTime(new Date(l.at).toTimeString().slice(0, 5));
@@ -204,16 +217,23 @@ function App() {
   async function savePain(e: React.FormEvent) {
     e.preventDefault();
     await action(async () => {
-      if (pain.some((x) => x === "")) throw Error("Uzupełnij trzy oceny bólu.");
+      if (selectedSites.some((i) => pain[i] === ""))
+        throw Error("Uzupełnij oceny wybranych okolic bólu.");
       const at = new Date(`${date}T${time}:00`);
       if (at.getTime() > Date.now())
         throw Error("Nie zapisuj pomiaru z przyszłości.");
       const prior = logs.find((l) => l.date === date);
+      const savedSites = [
+        ...new Set([...selectedSites, ...(prior ? logSiteIds(prior) : [])]),
+      ];
       const l = logSchema.parse({
         id: prior?.id || crypto.randomUUID(),
         date,
         at: at.toISOString(),
-        values: pain.map(Number),
+        siteIds: savedSites,
+        values: savedSites.map((i) =>
+          pain[i] !== "" ? Number(pain[i]) : painValue(prior, i)!,
+        ),
         context,
         note,
       });
@@ -297,6 +317,7 @@ function App() {
             "Historia",
             "Plany",
             "Zegar HSR",
+            "Profil",
             "Dane",
           ].map((t, i) => (
             <button
@@ -305,7 +326,7 @@ function App() {
               className={tab === t ? "selected" : ""}
               onClick={() => navigate(t)}
             >
-              <span>{["◉", "↗", "＋", "▦", "◷", "☷", "◴", "◇"][i]}</span>
+              <span>{["◉", "↗", "＋", "▦", "◷", "☷", "◴", "◎", "◇"][i]}</span>
               {t}
             </button>
           ))}
@@ -363,7 +384,7 @@ function App() {
                     <p>
                       Twój plan i monitor bólu
                       <br />
-                      {sites.join(" · ")}
+                      {selectedSites.map((i) => sites[i]).join(" · ")}
                     </p>
                     <button className="light" onClick={() => setTab("Trening")}>
                       {active ? "Wznów trening" : "Przejdź do treningu"}{" "}
@@ -422,7 +443,7 @@ function App() {
                   </article>
                 </div>
                 <section className="section-title">
-                  <h2>Jak czują się ścięgna?</h2>
+                  <h2>Jak czują się monitorowane okolice?</h2>
                   <button
                     className="text-button"
                     onClick={() => setTab("Dziennik")}
@@ -431,17 +452,22 @@ function App() {
                   </button>
                 </section>
                 <div className="grid three">
-                  {sites.map((s, i) => (
-                    <article key={s}>
-                      <span className="site-mark">0{i + 1}</span>
-                      <h3>{s}</h3>
-                      <strong>
-                        {today?.values[i] ?? "—"}
-                        <small> / 10</small>
-                      </strong>
-                      <p>{today ? "Dzisiejsza ocena bólu" : "Brak pomiaru"}</p>
-                    </article>
-                  ))}
+                  {selectedSites.map((i) => {
+                    const s = sites[i];
+                    return (
+                      <article key={s}>
+                        <span className="site-mark">0{i + 1}</span>
+                        <h3>{s}</h3>
+                        <strong>
+                          {painValue(today, i) ?? "—"}
+                          <small> / 10</small>
+                        </strong>
+                        <p>
+                          {today ? "Dzisiejsza ocena bólu" : "Brak pomiaru"}
+                        </p>
+                      </article>
+                    );
+                  })}
                 </div>
                 <p className="footnote">
                   Regularność jest ważniejsza od pośpiechu. Propozycje aplikacji
@@ -449,11 +475,69 @@ function App() {
                 </p>
               </>
             )}
+            {tab === "Profil" && (
+              <>
+                <h1>Profil</h1>
+                <section className="panel">
+                  <h2>Monitorowane okolice</h2>
+                  <p>
+                    Wybierz przynajmniej jedną okolicę. Wybór obowiązuje w
+                    dzienniku, na pulpicie, wykresach i w monitorze po treningu.
+                    Zmiany zapisują się automatycznie na tym urządzeniu.
+                  </p>
+                  <p className="footnote">
+                    Odznaczenie ukrywa okolicę, ale zachowuje jej pomiary. Nazwy
+                    okolic służą do opisu bólu, bez wskazywania rozpoznania.
+                    Stronę i dokładne miejsce możesz zapisać w notatce pomiaru.
+                  </p>
+                  {["Dół ciała", "Góra ciała"].map((group, groupIndex) => (
+                    <fieldset
+                      key={group}
+                      className="monitor-options"
+                      disabled={busy}
+                    >
+                      <legend>{group}</legend>
+                      {sites.map(
+                        (label, i) =>
+                          i < 3 === (groupIndex === 0) && (
+                            <label key={i} className="monitor-option">
+                              <input
+                                type="checkbox"
+                                checked={selectedSites.includes(i)}
+                                onChange={() =>
+                                  action(async () => {
+                                    const next = profileSchema.parse({
+                                      ...profile,
+                                      monitoredSites: selectedSites.includes(i)
+                                        ? selectedSites.filter((id) => id !== i)
+                                        : [...selectedSites, i].sort(
+                                            (a, b) => a - b,
+                                          ),
+                                    });
+                                    setProfile(next);
+                                    await db.settings.put(next);
+                                  })
+                                }
+                                disabled={
+                                  selectedSites.length === 1 &&
+                                  selectedSites.includes(i)
+                                }
+                              />
+                              <span>{label}</span>
+                            </label>
+                          ),
+                      )}
+                    </fieldset>
+                  ))}
+                </section>
+              </>
+            )}
             {tab === "Dziennik" && (
               <>
                 <h1>Poranny check-in</h1>
                 <p className="intro">
                   Raz dziennie, najlepiej o 08:00. Oceniaj osobno każdą okolicę.
+                  Listę zmienisz w zakładce Profil.
                 </p>
                 <form onSubmit={savePain} className="panel">
                   <div className="grid two">
@@ -477,27 +561,30 @@ function App() {
                       />
                     </label>
                   </div>
-                  {sites.map((s, i) => (
-                    <label className="pain-row" key={s}>
-                      <span>{s}</span>
-                      <select
-                        required
-                        value={pain[i]}
-                        onChange={(e) =>
-                          setPain((v) =>
-                            v.map((x, j) => (j === i ? e.target.value : x)),
-                          )
-                        }
-                      >
-                        <option value="">Wybierz 0–10</option>
-                        {Array.from({ length: 11 }, (_, n) => (
-                          <option key={n} value={n}>
-                            {n} / 10
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  ))}
+                  {selectedSites.map((i) => {
+                    const s = sites[i];
+                    return (
+                      <label className="pain-row" key={s}>
+                        <span>{s}</span>
+                        <select
+                          required
+                          value={pain[i] ?? ""}
+                          onChange={(e) =>
+                            setPain((v) =>
+                              v.map((x, j) => (j === i ? e.target.value : x)),
+                            )
+                          }
+                        >
+                          <option value="">Wybierz 0–10</option>
+                          {Array.from({ length: 11 }, (_, n) => (
+                            <option key={n} value={n}>
+                              {n} / 10
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    );
+                  })}
                   <label>
                     Kontekst pomiaru
                     <select
@@ -650,12 +737,19 @@ function App() {
                                   <p>{fmt(date + "T12:00:00")}</p>
                                   {log ? (
                                     <>
-                                      {sites.map((site, i) => (
-                                        <p key={site}>
-                                          {site}:{" "}
-                                          <strong>{log.values[i]} / 10</strong>
-                                        </p>
-                                      ))}
+                                      {selectedSites.map((i) => {
+                                        const site = sites[i];
+                                        return (
+                                          <p key={site}>
+                                            {site}:{" "}
+                                            <strong>
+                                              {painValue(log, i) === undefined
+                                                ? "Brak danych"
+                                                : `${painValue(log, i)} / 10`}
+                                            </strong>
+                                          </p>
+                                        );
+                                      })}
                                       <p>
                                         Godzina:{" "}
                                         {new Date(log.at).toLocaleTimeString(
@@ -854,7 +948,7 @@ function App() {
                 <p className="intro">
                   Twoje rzeczywiste wpisy. Brak pomiaru pozostaje brakiem.
                 </p>
-                <PainCharts logs={logs} />
+                <PainCharts logs={logs} selectedSites={selectedSites} />
                 <h2>Pomiary</h2>
                 {!logs.length && (
                   <p>
@@ -872,8 +966,8 @@ function App() {
                         })}
                       </b>
                       <p>
-                        {sites
-                          .map((s, i) => `${s}: ${l.values[i]}`)
+                        {logSiteIds(l)
+                          .map((i) => `${sites[i]}: ${painValue(l, i)}`)
                           .join(" / ")}
                       </p>
                       <small>

@@ -5,7 +5,7 @@ import {
   type PointerEvent,
   type KeyboardEvent,
 } from "react";
-import { sites, type PainLog } from "./domain";
+import { sites, painValue, type PainLog } from "./domain";
 
 const WIDTH = 400,
   HEIGHT = 210,
@@ -47,7 +47,7 @@ function PainChart({
       : LEFT + ((dayTime(log) - start) / (end! - start)) * (RIGHT - LEFT);
   const y = (value: number) => BOTTOM - (value / 10) * (BOTTOM - TOP);
   const describe = (log: PainLog) =>
-    `${new Date(log.date + "T12:00:00").toLocaleDateString("pl-PL")} · ${new Date(log.at).toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit" })} · ${log.values[site]}/10`;
+    `${new Date(log.date + "T12:00:00").toLocaleDateString("pl-PL")} · ${new Date(log.at).toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit" })} · ${painValue(log, site)!}/10`;
   function selectAt(event: PointerEvent<SVGSVGElement>) {
     const matrix = svg.current?.getScreenCTM();
     if (!matrix || !logs.length) return;
@@ -74,7 +74,10 @@ function PainChart({
     setSelectedId(logs[Math.max(0, Math.min(logs.length - 1, next))].id);
   }
   return (
-    <section className="panel pain-chart" aria-label={`Wykres: ${sites[site]}`}>
+    <section
+      className="panel pain-chart"
+      aria-label={`Wykres: ${sites[site]}`}
+    >
       <h3>{sites[site]}</h3>
       {!current ? (
         <p>Brak pomiarów.</p>
@@ -97,7 +100,7 @@ function PainChart({
               })}
             </span>
             <strong style={{ color }}>
-              {current.values[site]}
+              {painValue(current, site)!}
               <small>/10</small>
             </strong>
           </p>
@@ -139,9 +142,9 @@ function PainChart({
               <line
                 key={log.id}
                 x1={x(logs[i])}
-                y1={y(logs[i].values[site])}
+                y1={y(painValue(logs[i], site)!)}
                 x2={x(log)}
-                y2={y(log.values[site])}
+                y2={y(painValue(log, site)!)}
                 stroke={color}
                 strokeWidth={2.5}
                 strokeDasharray={
@@ -162,7 +165,7 @@ function PainChart({
               <circle
                 key={log.id}
                 cx={x(log)}
-                cy={y(log.values[site])}
+                cy={y(painValue(log, site)!)}
                 r={i === index ? 5 : 3}
                 fill={color}
                 stroke="#192622"
@@ -210,14 +213,18 @@ function PainChart({
   );
 }
 
-export function PainCharts({ logs }: { logs: PainLog[] }) {
+export function PainCharts({
+  logs,
+  selectedSites = [0, 1, 2],
+}: {
+  logs: PainLog[];
+  selectedSites?: number[];
+}) {
   const recent = useMemo(
     () =>
-      [...logs]
-        .sort(
-          (a, b) => a.date.localeCompare(b.date) || a.at.localeCompare(b.at),
-        )
-        .slice(-14),
+      [...logs].sort(
+        (a, b) => a.date.localeCompare(b.date) || a.at.localeCompare(b.at),
+      ),
     [logs],
   );
   return (
@@ -229,12 +236,14 @@ export function PainCharts({ logs }: { logs: PainLog[] }) {
         rzeczywiste odstępy między dniami; linia przerywana oznacza brak
         pomiarów pomiędzy wpisami.
       </p>
-      {sites.map((_, site) => (
+      {selectedSites.map((site) => (
         <PainChart
           key={site}
-          logs={recent}
+          logs={recent
+            .filter((log) => painValue(log, site) !== undefined)
+            .slice(-14)}
           site={site}
-          color={["#91d5a7", "#c3d994", "#efb47c"][site]}
+          color={["#91d5a7", "#c3d994", "#efb47c"][site % 3]}
         />
       ))}
     </section>

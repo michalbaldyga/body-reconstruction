@@ -20,3 +20,5 @@ W środowisku chmurowym można użyć zainstalowanego systemowego Chromium przez
 
 
 `e2e/pain-charts.spec.ts` sprawdza trzy osobne wykresy, brak danych i pojedynczy punkt, rzeczywiste odstępy dat, luki w pomiarach, obsługę klawiatury i przesuwanie palcem przez zdarzenia dotykowe Chromium (CDP). Testy używają wyłącznie danych syntetycznych. Działanie na fizycznym Safari wymaga sprawdzenia na urządzeniu.
+
+Import starszych kopii: `e2e/legacy-import.spec.ts` i `src/db.test.ts` używają plików z `e2e/fixtures/`, wygenerowanych przez oryginalne eksportery v1 i v2. Testy porównują pomiary i sesje pole po polu po imporcie i ponownym eksporcie v3; dla v2 także własne szablony. W przeglądarce sprawdzają zachowanie po przeładowaniu, wykresy trzech pierwotnych okolic, brak dopisanych ocen góry, notatki oraz wznowienie aktywnego treningu. Pochodzenie syntetycznych kopii opisuje `e2e/fixtures/README.md`.

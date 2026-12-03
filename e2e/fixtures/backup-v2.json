@@ -1,0 +1,235 @@
+{
+  "version": 2,
+  "templates": [
+    {
+      "id": "legacy-lower",
+      "name": "Lower — test importu",
+      "entries": [
+        {
+          "exerciseId": "leg-press",
+          "sets": 2,
+          "weight": 55,
+          "reps": 9,
+          "note": "Ustawienie 3"
+        },
+        {
+          "exerciseId": "clamshell",
+          "sets": 2,
+          "weight": 0,
+          "reps": 12,
+          "note": "Guma lekka"
+        }
+      ]
+    }
+  ],
+  "exportedAt": "2026-10-03T12:00:00.000Z",
+  "logs": [
+    {
+      "id": "legacy-pain-1",
+      "date": "2026-10-01",
+      "at": "2026-10-01T06:00:00.000Z",
+      "values": [
+        0,
+        3,
+        7
+      ],
+      "context": "spacer",
+      "note": "Notatka pomiaru"
+    },
+    {
+      "id": "legacy-pain-2",
+      "date": "2026-10-02",
+      "at": "2026-10-02T06:30:00.000Z",
+      "values": [
+        1,
+        4,
+        8
+      ],
+      "context": "spoczynek",
+      "note": ""
+    }
+  ],
+  "sessions": [
+    {
+      "id": "legacy-active",
+      "started": "2026-10-03T10:00:00.000Z",
+      "note": "",
+      "ruleVersion": "0.2-manual",
+      "plan": [
+        {
+          "exerciseId": "leg-press",
+          "sets": 2,
+          "weight": 55,
+          "reps": 9,
+          "note": "Ustawienie 3"
+        },
+        {
+          "exerciseId": "clamshell",
+          "sets": 2,
+          "weight": 0,
+          "reps": 12,
+          "note": "Guma lekka"
+        }
+      ],
+      "planName": "Lower — test importu",
+      "templateId": "legacy-lower",
+      "prescribed": [
+        {
+          "exerciseId": "leg-press",
+          "dose": {
+            "weight": 55,
+            "reps": 9
+          }
+        },
+        {
+          "exerciseId": "clamshell",
+          "dose": {
+            "weight": 0,
+            "reps": 12
+          }
+        }
+      ],
+      "sets": [
+        {
+          "exerciseId": "leg-press",
+          "side": "both",
+          "index": 0,
+          "weight": 55,
+          "reps": 9,
+          "done": true
+        },
+        {
+          "exerciseId": "leg-press",
+          "side": "both",
+          "index": 1,
+          "weight": 55,
+          "reps": 9,
+          "done": false
+        },
+        {
+          "exerciseId": "clamshell",
+          "side": "L",
+          "index": 0,
+          "weight": 0,
+          "reps": 12,
+          "done": false
+        },
+        {
+          "exerciseId": "clamshell",
+          "side": "L",
+          "index": 1,
+          "weight": 0,
+          "reps": 12,
+          "done": false
+        },
+        {
+          "exerciseId": "clamshell",
+          "side": "P",
+          "index": 0,
+          "weight": 0,
+          "reps": 12,
+          "done": false
+        },
+        {
+          "exerciseId": "clamshell",
+          "side": "P",
+          "index": 1,
+          "weight": 0,
+          "reps": 12,
+          "done": false
+        }
+      ]
+    },
+    {
+      "id": "legacy-finished",
+      "started": "2026-10-01T10:00:00.000Z",
+      "note": "Notatka treningu",
+      "ruleVersion": "0.2-manual",
+      "plan": [
+        {
+          "exerciseId": "leg-press",
+          "sets": 2,
+          "weight": 55,
+          "reps": 9,
+          "note": "Ustawienie 3"
+        },
+        {
+          "exerciseId": "clamshell",
+          "sets": 2,
+          "weight": 0,
+          "reps": 12,
+          "note": "Guma lekka"
+        }
+      ],
+      "planName": "Lower — test importu",
+      "templateId": "legacy-lower",
+      "prescribed": [
+        {
+          "exerciseId": "leg-press",
+          "dose": {
+            "weight": 55,
+            "reps": 9
+          }
+        },
+        {
+          "exerciseId": "clamshell",
+          "dose": {
+            "weight": 0,
+            "reps": 12
+          }
+        }
+      ],
+      "sets": [
+        {
+          "exerciseId": "leg-press",
+          "side": "both",
+          "index": 0,
+          "weight": 55,
+          "reps": 9,
+          "done": true
+        },
+        {
+          "exerciseId": "leg-press",
+          "side": "both",
+          "index": 1,
+          "weight": 55,
+          "reps": 9,
+          "done": true
+        },
+        {
+          "exerciseId": "clamshell",
+          "side": "L",
+          "index": 0,
+          "weight": 0,
+          "reps": 12,
+          "done": true
+        },
+        {
+          "exerciseId": "clamshell",
+          "side": "L",
+          "index": 1,
+          "weight": 0,
+          "reps": 12,
+          "done": true
+        },
+        {
+          "exerciseId": "clamshell",
+          "side": "P",
+          "index": 0,
+          "weight": 0,
+          "reps": 12,
+          "done": true
+        },
+        {
+          "exerciseId": "clamshell",
+          "side": "P",
+          "index": 1,
+          "weight": 0,
+          "reps": 12,
+          "done": true
+        }
+      ],
+      "ended": "2026-10-01T11:00:00.000Z"
+    }
+  ]
+}

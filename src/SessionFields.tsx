@@ -42,7 +42,7 @@ export function SessionFields({
           )}
           <p>
             {e.detail}
-            {e.unilateral ? " · jeden wpis dotyczy obu nóg" : ""}
+            {e.unilateral ? " · jeden wpis dotyczy obu stron" : ""}
           </p>
           {visibleSets(session)
             .filter((s) => s.exerciseId === e.id)
@@ -62,11 +62,11 @@ export function SessionFields({
                 <div key={row.index}>
                   {differs && (
                     <p className="notice">
-                      Stary zapis ma różne wartości dla nóg:{" "}
+                      Stary zapis ma różne wartości dla stron:{" "}
                       {pair
                         .map((s) => `${s.side}: ${s.weight} kg × ${s.reps}`)
                         .join(" / ")}
-                      . Zmiana pola zastosuje je do obu nóg.
+                      . Zmiana pola zastosuje je do obu stron.
                     </p>
                   )}
                   <div

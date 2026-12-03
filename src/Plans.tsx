@@ -3,6 +3,7 @@ import {
   exerciseCatalog,
   exerciseById,
   defaultTemplate,
+  upperTemplate,
   templateSchema,
   type PlanEntry,
   type WorkoutTemplate,
@@ -268,7 +269,7 @@ export function Plans({
     <>
       <h1>Twoje plany</h1>
       <p className="intro">
-        Utwórz Lower A, Lower B lub własny zestaw. Zmiany szablonu nie zmieniają
+        Utwórz plan dołu, góry lub własny zestaw. Zmiany szablonu nie zmieniają
         zapisanych treningów. Nowe ćwiczenia mają ręcznie ustalane obciążenia.
       </p>
       {error && (
@@ -291,6 +292,14 @@ export function Plans({
             }}
           >
             Nowy plan
+          </button>
+          <button
+            className="secondary"
+            onClick={() =>
+              setEditing({ ...upperTemplate(), id: crypto.randomUUID() })
+            }
+          >
+            Utwórz plan góry (7 ćwiczeń)
           </button>
           <div className="template-list">
             {templates.map((t) => (
