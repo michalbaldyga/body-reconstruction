@@ -995,20 +995,90 @@ a {
   }
 }
 
+.profile-panel {
+  max-width: 700px;
+}
 .monitor-options {
   border: 0;
   padding: 0;
-  margin: 24px 0;
+  margin: 20px 0 0;
+  min-width: 0;
 }
-.monitor-option {
+.monitor-options legend {
+  font-weight: 600;
+  padding: 0 0 8px;
+}
+label.monitor-option {
   display: flex;
+  flex-direction: row;
   align-items: center;
-  gap: 12px;
+  justify-content: space-between;
+  gap: 16px;
   padding: 12px 0;
+  margin: 0;
+  border-top: 1px solid #354b40;
+  font-size: 15px;
+  text-align: left;
 }
-.monitor-option input {
+.monitor-option span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+label.monitor-option input[type="checkbox"] {
+  padding: 0;
+  min-height: 22px;
   width: 22px;
   height: 22px;
-  flex-shrink: 0;
+  margin: 0;
+  flex: 0 0 22px;
   accent-color: #91d5a7;
+}
+.custom-area-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: end;
+}
+.custom-area-fields label {
+  margin: 0;
+  min-width: 0;
+}
+.custom-area-fields button {
+  justify-self: start;
+}
+.monitor-group-select {
+  max-width: 320px;
+  margin: 16px 0;
+}
+.reaction-readings {
+  margin: 16px 0;
+}
+.reaction-readings > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid #354b40;
+}
+.reaction-readings dt {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.reaction-readings dd {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.reaction-readings dd.missing-reading {
+  font-size: 14px;
+  font-weight: 400;
+  color: #b1c2b9;
+}
+@media (max-width: 450px) {
+  .custom-area-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

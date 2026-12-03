@@ -1,10 +1,17 @@
 import "fake-indexeddb/auto";
 import { describe, it, expect, beforeEach } from "vitest";
 import { db, exportBackup, importBackup } from "./db";
-import { exercises, newSession } from "./domain";
+import {
+  exercises,
+  newSession,
+  defaultProfile,
+  addCustomSite,
+  backupSchema,
+} from "./domain";
 beforeEach(async () => {
   await db.logs.clear();
   await db.sessions.clear();
+  await db.settings.put(defaultProfile());
 });
 describe("Baza i kopie", () => {
   it("odtwarza wpisy i aktywną sesję bez utraty danych", async () => {
@@ -57,7 +64,7 @@ it("eksportuje i przywraca plany razem z niezależną sesją", async () => {
   await importBackup(backup);
   expect(await db.templates.toArray()).toEqual([template]);
   expect((await db.sessions.get(session.id))?.planName).toBe("Lower A");
-  expect(backup.version).toBe(3);
+  expect(backup.version).toBe(4);
 });
 
 it("importuje kopię v1 i dodaje plan początkowy bez zmiany historii", async () => {
@@ -98,7 +105,11 @@ it("nie usuwa danych po błędnym planie w kopii v2", async () => {
 });
 
 it("przenosi wybór okolic i ich identyfikatory w kopii v3", async () => {
-  await db.settings.put({ id: "profile", monitoredSites: [5, 0] });
+  await db.settings.put({
+    customSites: [],
+    id: "profile",
+    monitoredSites: [5, 0],
+  });
   await db.logs.put({
     id: "upper",
     date: "2026-10-01",
@@ -109,13 +120,17 @@ it("przenosi wybór okolic i ich identyfikatory w kopii v3", async () => {
     note: "",
   });
   const backup = await exportBackup();
-  await db.settings.put({ id: "profile", monitoredSites: [1] });
+  await db.settings.put({
+    customSites: [],
+    id: "profile",
+    monitoredSites: [1],
+  });
   await importBackup(backup);
   expect((await db.settings.get("profile"))?.monitoredSites).toEqual([5, 0]);
   expect((await db.logs.get("upper"))?.values).toEqual([7, 0]);
 });
 
-for (const version of [1, 2]) {
+for (const version of [1, 2, 3]) {
   it(`odtwarza kopię wyeksportowaną przez oryginalną wersję v${version}`, async () => {
     const { readFile } = await import("node:fs/promises");
     const old = JSON.parse(
@@ -128,8 +143,37 @@ for (const version of [1, 2]) {
     const restored = await exportBackup();
     expect(restored.logs).toEqual(old.logs);
     expect(restored.sessions).toEqual(old.sessions);
-    if (version === 2) expect(restored.templates).toEqual(old.templates);
-    expect(restored.version).toBe(3);
-    expect(restored.profile.monitoredSites).toEqual([0, 1, 2, 3, 4, 5]);
+    if (version >= 2) expect(restored.templates).toEqual(old.templates);
+    expect(restored.version).toBe(4);
+    expect(restored.profile.monitoredSites).toEqual(
+      old.profile?.monitoredSites ?? [0, 1, 2, 3, 4, 5],
+    );
   });
 }
+
+it("przenosi własne obszary i zachowuje ich powiązanie z pomiarami", async () => {
+  const profile = addCustomSite(defaultProfile(), "Lewe przedramię", "upper");
+  const id = profile.customSites[0].id;
+  await db.settings.put(profile);
+  await db.logs.add({
+    id: "custom",
+    date: "2026-10-04",
+    at: "2026-10-04T06:00:00.000Z",
+    siteIds: [id, 0],
+    values: [6, 0],
+    context: "spoczynek",
+    note: "",
+  });
+  const backup = await exportBackup();
+  const invalid = structuredClone(backup);
+  invalid.profile.customSites = [];
+  expect(backupSchema.safeParse(invalid).success).toBe(false);
+  await expect(importBackup(invalid)).rejects.toThrow();
+  expect(await db.logs.count()).toBe(1);
+  await db.settings.put(defaultProfile());
+  await importBackup(JSON.parse(JSON.stringify(backup)));
+  expect((await exportBackup()).profile).toEqual(profile);
+  expect((await exportBackup()).logs).toEqual(backup.logs);
+  expect(() => addCustomSite(profile, " lewe przedramię ", "lower")).toThrow();
+  expect(() => addCustomSite(profile, "Piersiowy", "upper")).toThrow();
+});

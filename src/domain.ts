@@ -5,7 +5,7 @@ export const sites = [
   "PHT",
   "Czworogłowy",
   "Szyja — mostkowo-obojczykowo-sutkowy (MOS)",
-  "Piersiowy / okolica obojczyka",
+  "Piersiowy",
   "Czworoboczny",
   "Bark / stożek rotatorów",
   "Biceps",
@@ -15,25 +15,87 @@ export const sites = [
   "Nadgarstek / przedramię",
 ];
 export const defaultMonitoredSites = [0, 1, 2, 3, 4, 5];
-const siteIdSchema = z
-  .number()
-  .int()
-  .min(0)
-  .max(sites.length - 1);
+export type BodyGroup = "lower" | "upper";
+export const MAX_AREAS = 112;
+const siteIdSchema = z.number().int().min(0).max(1_000_000);
 export const monitoredSitesSchema = z
   .array(siteIdSchema)
   .min(1)
-  .max(sites.length)
+  .max(MAX_AREAS)
   .refine((ids) => new Set(ids).size === ids.length, "Powtórzone okolice");
-export const profileSchema = z.object({
-  id: z.literal("profile"),
-  monitoredSites: monitoredSitesSchema,
+export const customSiteSchema = z.object({
+  id: siteIdSchema.refine(
+    (id) => id >= sites.length,
+    "Identyfikator zajęty przez obszar wbudowany",
+  ),
+  name: z.string().trim().min(1, "Wpisz nazwę obszaru").max(80),
+  group: z.enum(["lower", "upper"]),
 });
+export const profileSchema = z
+  .object({
+    id: z.literal("profile"),
+    monitoredSites: monitoredSitesSchema,
+    customSites: z.array(customSiteSchema).max(100).default([]),
+  })
+  .superRefine((profile, ctx) => {
+    const known = new Set([
+      ...sites.map((_, id) => id),
+      ...profile.customSites.map((s) => s.id),
+    ]);
+    const names = [...sites, ...profile.customSites.map((s) => s.name)].map(
+      normalizeAreaName,
+    );
+    if (
+      new Set(names).size !== names.length ||
+      new Set(profile.customSites.map((s) => s.id)).size !==
+        profile.customSites.length
+    )
+      ctx.addIssue({
+        code: "custom",
+        message: "Taki obszar już istnieje",
+      });
+    if (profile.monitoredSites.some((id) => !known.has(id)))
+      ctx.addIssue({ code: "custom", message: "Nieznany monitorowany obszar" });
+  });
+function normalizeAreaName(name: string) {
+  return name.trim().replace(/\s+/g, " ").toLocaleLowerCase("pl");
+}
 export type Profile = z.infer<typeof profileSchema>;
 export const defaultProfile = (): Profile => ({
   id: "profile",
   monitoredSites: [...defaultMonitoredSites],
+  customSites: [],
 });
+export function profileAreas(profile: Profile) {
+  return [
+    ...sites.map((name, id) => ({
+      id,
+      name,
+      group: (id < 3 ? "lower" : "upper") as BodyGroup,
+    })),
+    ...profile.customSites,
+  ];
+}
+export function areaName(profile: Profile, id: number) {
+  return (
+    profileAreas(profile).find((s) => s.id === id)?.name ?? "Nieznany obszar"
+  );
+}
+export function addCustomSite(
+  profile: Profile,
+  name: string,
+  group: BodyGroup,
+): Profile {
+  const id =
+    Math.max(sites.length - 1, ...profile.customSites.map((s) => s.id)) + 1;
+  const result = profileSchema.safeParse({
+    ...profile,
+    customSites: [...profile.customSites, { id, name, group }],
+    monitoredSites: [...profile.monitoredSites, id],
+  });
+  if (!result.success) throw Error(result.error.issues[0].message);
+  return result.data;
+}
 import {
   exercises,
   exerciseCatalog,
@@ -99,7 +161,7 @@ export const logSchema = z
     id: z.string(),
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     at: z.string().datetime(),
-    values: z.array(painSchema).min(1).max(sites.length),
+    values: z.array(painSchema).min(1).max(MAX_AREAS),
     siteIds: monitoredSitesSchema.optional(),
     context: z.string().max(100),
     note: z.string().max(2000),
@@ -236,7 +298,7 @@ export function validateHistoricalSession(
 }
 export const backupSchema = z
   .object({
-    version: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+    version: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
     templates: z.array(templateSchema).max(200).optional(),
     profile: profileSchema.optional(),
     exportedAt: z.string().datetime(),
@@ -246,8 +308,29 @@ export const backupSchema = z
   .superRefine((data, ctx) => {
     if (data.version >= 2 && !data.templates)
       ctx.addIssue({ code: "custom", message: "Brak planów w kopii" });
-    if (data.version === 3 && !data.profile)
+    if (data.version >= 3 && !data.profile)
       ctx.addIssue({ code: "custom", message: "Brak profilu w kopii" });
+    const knownAreas = new Set(
+      profileAreas(data.profile ?? defaultProfile()).map((s) => s.id),
+    );
+    if (
+      data.logs.some((log) => logSiteIds(log).some((id) => !knownAreas.has(id)))
+    )
+      ctx.addIssue({
+        code: "custom",
+        message: "Brak definicji obszaru z pomiaru",
+      });
+    if (
+      data.version < 4 &&
+      (data.profile?.customSites.length ||
+        data.logs.some((log) =>
+          logSiteIds(log).some((id) => id >= sites.length),
+        ))
+    )
+      ctx.addIssue({
+        code: "custom",
+        message: "Własne obszary wymagają kopii v4",
+      });
     if (
       data.templates &&
       new Set(data.templates.map((t) => t.id)).size !== data.templates.length

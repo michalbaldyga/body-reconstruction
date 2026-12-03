@@ -2,8 +2,8 @@ import { test, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
-for (const version of [1, 2]) {
-  test(`import rzeczywistego formatu v${version}: historia, aktywny trening, brak dopisanych ocen, eksport v3`, async ({
+for (const version of [1, 2, 3]) {
+  test(`import rzeczywistego formatu v${version}: historia, aktywny trening, brak dopisanych ocen, eksport v4`, async ({
     page,
   }) => {
     const fixture = resolve(`e2e/fixtures/backup-v${version}.json`);
@@ -54,7 +54,7 @@ for (const version of [1, 2]) {
     } else {
       await expect(page.getByRole("checkbox").first()).toBeChecked();
     }
-    if (version === 2) {
+    if (version >= 2) {
       await expect(
         page.getByRole("heading", {
           name: "Leg press na maszynie",
@@ -73,10 +73,12 @@ for (const version of [1, 2]) {
     const exported = JSON.parse(
       await readFile((await (await downloading).path())!, "utf8"),
     );
-    expect(exported.version).toBe(3);
+    expect(exported.version).toBe(4);
     expect(exported.logs).toEqual(old.logs);
     expect(exported.sessions).toEqual(old.sessions);
-    if (version === 2) expect(exported.templates).toEqual(old.templates);
-    expect(exported.profile.monitoredSites).toEqual([0, 1, 2, 3, 4, 5]);
+    if (version >= 2) expect(exported.templates).toEqual(old.templates);
+    expect(exported.profile.monitoredSites).toEqual(
+      old.profile?.monitoredSites ?? [0, 1, 2, 3, 4, 5],
+    );
   });
 }

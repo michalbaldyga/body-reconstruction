@@ -3,6 +3,10 @@ import { createRoot } from "react-dom/client";
 import { db, exportBackup, importBackup } from "./db";
 import {
   sites,
+  profileAreas,
+  areaName,
+  addCustomSite,
+  type BodyGroup,
   defaultProfile,
   profileSchema,
   painValue,
@@ -58,11 +62,18 @@ function App() {
     [busy, setBusy] = useState(false);
   const [date, setDate] = useState(day(new Date())),
     [time, setTime] = useState("08:00"),
-    [pain, setPain] = useState<string[]>(sites.map(() => "")),
+    [pain, setPain] = useState<Record<number, string>>({}),
     [context, setContext] = useState("spacer"),
     [note, setNote] = useState("");
   const [profile, setProfile] = useState(defaultProfile);
   const selectedSites = profile.monitoredSites;
+  const areas = profileAreas(profile);
+  const [customAreaName, setCustomAreaName] = useState("");
+  const [customAreaGroup, setCustomAreaGroup] = useState<BodyGroup>("upper");
+  const [monitorGroup, setMonitorGroup] = useState<BodyGroup>("lower");
+  const monitorSites = areas.filter(
+    (area) => area.group === monitorGroup && selectedSites.includes(area.id),
+  );
   const [templates, setTemplates] = useState<WorkoutTemplate[]>([]);
   const [workout, setWorkout] = useState<WorkoutTemplate>(defaultTemplate);
   const [planDirty, setPlanDirty] = useState(false);
@@ -146,7 +157,7 @@ function App() {
       const current = logs.find((l) => l.date === date);
       if (current && confirm("Usunąć pomiar bólu z tego dnia?")) {
         await db.logs.delete(current.id);
-        setPain(sites.map(() => ""));
+        setPain({});
         setNotice("Pomiar usunięty.");
       }
     });
@@ -154,7 +165,11 @@ function App() {
   async function refresh() {
     const stored = await db.sessions.orderBy("started").toArray();
     setLogs(await db.logs.orderBy("date").toArray());
-    setProfile((await db.settings.get("profile")) ?? defaultProfile());
+    setProfile(
+      profileSchema.parse(
+        (await db.settings.get("profile")) ?? defaultProfile(),
+      ),
+    );
     setSessions(stored);
     const savedTemplates = await db.templates.toArray();
     setTemplates(savedTemplates);
@@ -205,10 +220,12 @@ function App() {
     setDate(value);
     const l = logs.find((x) => x.date === value);
     setPain(
-      sites.map((_, i) => {
-        const value = painValue(l, i);
-        return value === undefined ? "" : String(value);
-      }),
+      Object.fromEntries(
+        areas.map(({ id }) => {
+          const value = painValue(l, id);
+          return [id, value === undefined ? "" : String(value)];
+        }),
+      ),
     );
     setContext(l?.context || "spacer");
     setNote(l?.note || "");
@@ -217,7 +234,7 @@ function App() {
   async function savePain(e: React.FormEvent) {
     e.preventDefault();
     await action(async () => {
-      if (selectedSites.some((i) => pain[i] === ""))
+      if (selectedSites.some((i) => !pain[i]))
         throw Error("Uzupełnij oceny wybranych okolic bólu.");
       const at = new Date(`${date}T${time}:00`);
       if (at.getTime() > Date.now())
@@ -232,7 +249,7 @@ function App() {
         at: at.toISOString(),
         siteIds: savedSites,
         values: savedSites.map((i) =>
-          pain[i] !== "" ? Number(pain[i]) : painValue(prior, i)!,
+          pain[i] ? Number(pain[i]) : painValue(prior, i)!,
         ),
         context,
         note,
@@ -384,7 +401,9 @@ function App() {
                     <p>
                       Twój plan i monitor bólu
                       <br />
-                      {selectedSites.map((i) => sites[i]).join(" · ")}
+                      {selectedSites
+                        .map((i) => areaName(profile, i))
+                        .join(" · ")}
                     </p>
                     <button className="light" onClick={() => setTab("Trening")}>
                       {active ? "Wznów trening" : "Przejdź do treningu"}{" "}
@@ -453,7 +472,7 @@ function App() {
                 </section>
                 <div className="grid three">
                   {selectedSites.map((i) => {
-                    const s = sites[i];
+                    const s = areaName(profile, i);
                     return (
                       <article key={s}>
                         <span className="site-mark">0{i + 1}</span>
@@ -478,17 +497,15 @@ function App() {
             {tab === "Profil" && (
               <>
                 <h1>Profil</h1>
-                <section className="panel">
+                <section className="panel profile-panel">
                   <h2>Monitorowane okolice</h2>
                   <p>
-                    Wybierz przynajmniej jedną okolicę. Wybór obowiązuje w
-                    dzienniku, na pulpicie, wykresach i w monitorze po treningu.
-                    Zmiany zapisują się automatycznie na tym urządzeniu.
+                    Wybierz obszary do dziennika i wykresów. Zmiany zapisują się
+                    automatycznie.
                   </p>
                   <p className="footnote">
-                    Odznaczenie ukrywa okolicę, ale zachowuje jej pomiary. Nazwy
-                    okolic służą do opisu bólu, bez wskazywania rozpoznania.
-                    Stronę i dokładne miejsce możesz zapisać w notatce pomiaru.
+                    Odznaczenie obszaru zachowuje jego historię. Wybierz
+                    przynajmniej jeden.
                   </p>
                   {["Dół ciała", "Góra ciała"].map((group, groupIndex) => (
                     <fieldset
@@ -497,10 +514,12 @@ function App() {
                       disabled={busy}
                     >
                       <legend>{group}</legend>
-                      {sites.map(
-                        (label, i) =>
-                          i < 3 === (groupIndex === 0) && (
+                      {areas.map(
+                        ({ name: label, id: i, group: areaGroup }) =>
+                          areaGroup ===
+                            (groupIndex === 0 ? "lower" : "upper") && (
                             <label key={i} className="monitor-option">
+                              <span>{label}</span>
                               <input
                                 type="checkbox"
                                 checked={selectedSites.includes(i)}
@@ -523,13 +542,67 @@ function App() {
                                   selectedSites.includes(i)
                                 }
                               />
-                              <span>{label}</span>
                             </label>
                           ),
                       )}
                     </fieldset>
                   ))}
                 </section>
+                <form
+                  className="panel profile-panel"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    action(async () => {
+                      const next = addCustomSite(
+                        profile,
+                        customAreaName,
+                        customAreaGroup,
+                      );
+                      setProfile(next);
+                      await db.settings.put(next);
+                      setCustomAreaName("");
+                      setNotice("Obszar dodany do monitorowania.");
+                    });
+                  }}
+                >
+                  <h2>Dodaj własny obszar</h2>
+                  <div className="custom-area-fields">
+                    <label>
+                      Nazwa obszaru
+                      <input
+                        required
+                        maxLength={80}
+                        value={customAreaName}
+                        onChange={(event) =>
+                          setCustomAreaName(event.target.value)
+                        }
+                        placeholder="Np. lewe przedramię"
+                      />
+                    </label>
+                    <label>
+                      Część ciała
+                      <select
+                        aria-label="Część ciała"
+                        value={customAreaGroup}
+                        onChange={(event) =>
+                          setCustomAreaGroup(event.target.value as BodyGroup)
+                        }
+                      >
+                        <option value="upper">Góra ciała</option>
+                        <option value="lower">Dół ciała</option>
+                      </select>
+                    </label>
+                    <button
+                      disabled={
+                        busy ||
+                        !customAreaName.trim() ||
+                        profile.customSites.length >= 100
+                      }
+                    >
+                      Dodaj obszar
+                    </button>
+                  </div>
+                </form>
               </>
             )}
             {tab === "Dziennik" && (
@@ -562,7 +635,7 @@ function App() {
                     </label>
                   </div>
                   {selectedSites.map((i) => {
-                    const s = sites[i];
+                    const s = areaName(profile, i);
                     return (
                       <label className="pain-row" key={s}>
                         <span>{s}</span>
@@ -570,9 +643,7 @@ function App() {
                           required
                           value={pain[i] ?? ""}
                           onChange={(e) =>
-                            setPain((v) =>
-                              v.map((x, j) => (j === i ? e.target.value : x)),
-                            )
+                            setPain((v) => ({ ...v, [i]: e.target.value }))
                           }
                         >
                           <option value="">Wybierz 0–10</option>
@@ -634,7 +705,7 @@ function App() {
                 <p className="intro">
                   {active
                     ? "Każda zmiana jest zapisywana na urządzeniu. Możesz zamknąć aplikację i wrócić."
-                    : "Sprawdź monitor bólu i ustaw dawki. Jeden wpis serii dotyczy obu nóg."}
+                    : "Sprawdź monitor bólu i ustaw dawki. Jeden wpis serii dotyczy obu stron."}
                 </p>
                 {active ? (
                   <>
@@ -714,7 +785,25 @@ function App() {
                       aria-label="Monitor bólu po ostatnim treningu"
                     >
                       <h2>Monitor bólu po ostatnim treningu</h2>
-                      {last ? (
+                      <label className="monitor-group-select">
+                        Sprawdzana część ciała
+                        <select
+                          aria-label="Sprawdzana część ciała"
+                          value={monitorGroup}
+                          onChange={(event) =>
+                            setMonitorGroup(event.target.value as BodyGroup)
+                          }
+                        >
+                          <option value="lower">Dół ciała</option>
+                          <option value="upper">Góra ciała</option>
+                        </select>
+                      </label>
+                      {!monitorSites.length ? (
+                        <p>
+                          Nie monitorujesz obszarów tej części ciała. Wybierz je
+                          w Profilu.
+                        </p>
+                      ) : last ? (
                         <>
                           <p>
                             Ostatni trening: {fmt(last.started)}. Pomiary z dnia
@@ -737,19 +826,27 @@ function App() {
                                   <p>{fmt(date + "T12:00:00")}</p>
                                   {log ? (
                                     <>
-                                      {selectedSites.map((i) => {
-                                        const site = sites[i];
-                                        return (
-                                          <p key={site}>
-                                            {site}:{" "}
-                                            <strong>
-                                              {painValue(log, i) === undefined
-                                                ? "Brak danych"
-                                                : `${painValue(log, i)} / 10`}
-                                            </strong>
-                                          </p>
-                                        );
-                                      })}
+                                      <dl className="reaction-readings">
+                                        {monitorSites.map(({ id, name }) => {
+                                          const value = painValue(log, id);
+                                          return (
+                                            <div key={id}>
+                                              <dt>{name}: </dt>
+                                              <dd
+                                                className={
+                                                  value === undefined
+                                                    ? "missing-reading"
+                                                    : ""
+                                                }
+                                              >
+                                                {value === undefined
+                                                  ? "Brak danych"
+                                                  : `${value} / 10`}
+                                              </dd>
+                                            </div>
+                                          );
+                                        })}
+                                      </dl>
                                       <p>
                                         Godzina:{" "}
                                         {new Date(log.at).toLocaleTimeString(
@@ -948,7 +1045,11 @@ function App() {
                 <p className="intro">
                   Twoje rzeczywiste wpisy. Brak pomiaru pozostaje brakiem.
                 </p>
-                <PainCharts logs={logs} selectedSites={selectedSites} />
+                <PainCharts
+                  logs={logs}
+                  selectedSites={selectedSites}
+                  profile={profile}
+                />
                 <h2>Pomiary</h2>
                 {!logs.length && (
                   <p>
@@ -967,7 +1068,10 @@ function App() {
                       </b>
                       <p>
                         {logSiteIds(l)
-                          .map((i) => `${sites[i]}: ${painValue(l, i)}`)
+                          .map(
+                            (i) =>
+                              `${areaName(profile, i)}: ${painValue(l, i)}`,
+                          )
                           .join(" / ")}
                       </p>
                       <small>

@@ -5,7 +5,13 @@ import {
   type PointerEvent,
   type KeyboardEvent,
 } from "react";
-import { sites, painValue, type PainLog } from "./domain";
+import {
+  painValue,
+  areaName,
+  defaultProfile,
+  type Profile,
+  type PainLog,
+} from "./domain";
 
 const WIDTH = 400,
   HEIGHT = 210,
@@ -23,10 +29,12 @@ function PainChart({
   logs,
   site,
   color,
+  name,
 }: {
   logs: PainLog[];
   site: number;
   color: string;
+  name: string;
 }) {
   const svg = useRef<SVGSVGElement>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -74,11 +82,8 @@ function PainChart({
     setSelectedId(logs[Math.max(0, Math.min(logs.length - 1, next))].id);
   }
   return (
-    <section
-      className="panel pain-chart"
-      aria-label={`Wykres: ${sites[site]}`}
-    >
-      <h3>{sites[site]}</h3>
+    <section className="panel pain-chart" aria-label={`Wykres: ${name}`}>
+      <h3>{name}</h3>
       {!current ? (
         <p>Brak pomiarów.</p>
       ) : (
@@ -108,7 +113,7 @@ function PainChart({
             ref={svg}
             viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
             role="slider"
-            aria-label={`Pomiar bólu: ${sites[site]}`}
+            aria-label={`Pomiar bólu: ${name}`}
             tabIndex={0}
             aria-valuemin={0}
             aria-valuemax={logs.length - 1}
@@ -122,7 +127,7 @@ function PainChart({
             onPointerMove={selectAt}
           >
             <title>
-              {sites[site]}: ostatnie {logs.length} pomiarów, skala 0–10
+              {name}: ostatnie {logs.length} pomiarów, skala 0–10
             </title>
             {[0, 2, 4, 6, 8, 10].map((value) => (
               <g key={value}>
@@ -216,9 +221,11 @@ function PainChart({
 export function PainCharts({
   logs,
   selectedSites = [0, 1, 2],
+  profile = defaultProfile(),
 }: {
   logs: PainLog[];
   selectedSites?: number[];
+  profile?: Profile;
 }) {
   const recent = useMemo(
     () =>
@@ -239,6 +246,7 @@ export function PainCharts({
       {selectedSites.map((site) => (
         <PainChart
           key={site}
+          name={areaName(profile, site)}
           logs={recent
             .filter((log) => painValue(log, site) !== undefined)
             .slice(-14)}

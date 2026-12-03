@@ -8,6 +8,7 @@ import {
   defaultProfile,
   type Profile,
   backupSchema,
+  profileSchema,
 } from "./domain";
 class RehabDB extends Dexie {
   logs!: Table<PainLog, string>;
@@ -51,8 +52,10 @@ export async function exportBackup() {
     db.templates,
     db.settings,
     async () => ({
-      version: 3 as const,
-      profile: (await db.settings.get("profile")) ?? defaultProfile(),
+      version: 4 as const,
+      profile: profileSchema.parse(
+        (await db.settings.get("profile")) ?? defaultProfile(),
+      ),
       templates: await db.templates.toArray(),
       exportedAt: new Date().toISOString(),
       logs: await db.logs.toArray(),
