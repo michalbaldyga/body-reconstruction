@@ -38,6 +38,7 @@ export function AppUpdater({
   const [updating, setUpdating] = useState(false);
   const [available, setAvailable] = useState(false);
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
     let disposed = false;
@@ -82,6 +83,7 @@ export function AppUpdater({
       return;
     setUpdating(true);
     setError("");
+    setMessage("");
     try {
       if (!navigator.onLine)
         throw Error(
@@ -92,7 +94,22 @@ export function AppUpdater({
           import.meta.env.BASE_URL,
         );
         if (registration) {
-          await registration.update();
+          const previousController = navigator.serviceWorker.controller;
+          await new Promise<void>((resolve, reject) => {
+            const timeout = window.setTimeout(
+              () =>
+                reject(
+                  new Error(
+                    "Sprawdzanie aktualizacji trwa zbyt długo. Spróbuj ponownie.",
+                  ),
+                ),
+              20000,
+            );
+            registration
+              .update()
+              .then(() => resolve(), reject)
+              .finally(() => window.clearTimeout(timeout));
+          });
           if (registration.installing)
             await installationFinished(registration.installing);
           if (registration.waiting) {
@@ -123,7 +140,16 @@ export function AppUpdater({
                 changed,
               );
               waiting.postMessage({ type: "SKIP_WAITING" });
+              if (navigator.serviceWorker.controller === waiting) finish();
             });
+          } else if (
+            navigator.serviceWorker.controller === previousController
+          ) {
+            setMessage(
+              "Korzystasz z aktualnej wersji aplikacji. Brak nowych aktualizacji.",
+            );
+            setUpdating(false);
+            return;
           }
         }
       }
@@ -147,6 +173,8 @@ export function AppUpdater({
       >
         {updating ? "Sprawdzanie aktualizacji…" : "Odśwież aplikację"}
       </button>
+      <p className="footnote">Wersja aplikacji: {__APP_BUILD__}</p>
+      {message && <p role="status">{message}</p>}
       {available && (
         <p role="status">
           Dostępna nowa wersja. Naciśnij „Odśwież aplikację”, aby ją wczytać.

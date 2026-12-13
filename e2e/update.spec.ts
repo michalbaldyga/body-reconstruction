@@ -90,3 +90,51 @@ test("przycisk jest zawsze w Danych i nie występuje w innych zakładkach", asyn
   await navigate(page, "Dane");
   await expect(button).toBeVisible();
 });
+
+test("brak nowej wersji daje widoczne potwierdzenie bez przeładowania", async ({
+  page,
+}) => {
+  await page.goto("./");
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await expect
+    .poll(() => page.evaluate(() => !!navigator.serviceWorker.controller))
+    .toBe(true);
+  await navigate(page, "Dane");
+  await page
+    .getByRole("button", { name: "Odśwież aplikację", exact: true })
+    .click();
+  await expect(page.getByRole("status")).toContainText(
+    "Brak nowych aktualizacji",
+  );
+  await expect(
+    page.getByRole("button", { name: "Odśwież aplikację", exact: true }),
+  ).toBeEnabled();
+  await expect(
+    page.getByText("Wersja aplikacji:", { exact: false }),
+  ).toBeVisible();
+});
+
+test("zawieszone sprawdzanie kończy się komunikatem i pozwala ponowić próbę", async ({
+  page,
+}) => {
+  await page.goto("./");
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await expect
+    .poll(() => page.evaluate(() => !!navigator.serviceWorker.controller))
+    .toBe(true);
+  await navigate(page, "Dane");
+  await page.evaluate(() => {
+    ServiceWorkerRegistration.prototype.update = () => new Promise(() => {});
+  });
+  await page.clock.install();
+  await page
+    .getByRole("button", { name: "Odśwież aplikację", exact: true })
+    .click();
+  await page.clock.fastForward(20001);
+  await expect(page.getByRole("alert")).toContainText(
+    "Sprawdzanie aktualizacji trwa zbyt długo",
+  );
+  await expect(
+    page.getByRole("button", { name: "Odśwież aplikację", exact: true }),
+  ).toBeEnabled();
+});

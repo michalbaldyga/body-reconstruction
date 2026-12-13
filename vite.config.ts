@@ -6,6 +6,11 @@ if (!/^\/(?:[a-zA-Z0-9_-]+\/)*$/.test(base))
   throw Error("Nieprawidłowa ścieżka VITE_BASE_PATH.");
 export default defineConfig({
   base,
+  define: {
+    __APP_BUILD__: JSON.stringify(
+      process.env.GITHUB_SHA?.slice(0, 7) || new Date().toISOString(),
+    ),
+  },
   preview: { headers: { "Cache-Control": "no-cache" } },
   plugins: [
     {
@@ -34,7 +39,7 @@ export default defineConfig({
         );
         writeFileSync(
           "dist/sw.js",
-          `const PREFIX=${JSON.stringify("rehab-" + base.replaceAll("/", "_") + "-")};const BASE=${JSON.stringify(base)};const CACHE=PREFIX+${JSON.stringify(String(Date.now()))};const FILES=${JSON.stringify([base, base + "index.html", base + "icon.svg", base + "icon-192.png", base + "icon-512.png", base + "apple-touch-icon.png", base + "manifest.webmanifest", ...assets])};self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES))));self.addEventListener('message',e=>{if(e.data?.type==='SKIP_WAITING')e.waitUntil(self.skipWaiting());});self.addEventListener('activate',e=>e.waitUntil((async()=>{const keys=await caches.keys();const old=keys.filter(k=>k.startsWith(PREFIX)&&k!==CACHE);await Promise.all(old.map(k=>caches.delete(k)));await self.clients.claim();})()));self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).origin!==self.location.origin||!new URL(e.request.url).pathname.startsWith(BASE))return;e.respondWith(caches.open(CACHE).then(c=>c.match(e.request,{ignoreVary:true})).then(r=>r||fetch(e.request)));});`,
+          `const PREFIX=${JSON.stringify("rehab-" + base.replaceAll("/", "_") + "-")};const BASE=${JSON.stringify(base)};const CACHE=PREFIX+${JSON.stringify(String(Date.now()))};const FILES=${JSON.stringify([base, base + "index.html", base + "icon.svg", base + "icon-192.png", base + "icon-512.png", base + "apple-touch-icon.png", base + "manifest.webmanifest", ...assets])};self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(url=>new Request(url,{cache:'reload'}))))));self.addEventListener('message',e=>{if(e.data?.type==='SKIP_WAITING')e.waitUntil(self.skipWaiting());});self.addEventListener('activate',e=>e.waitUntil((async()=>{const keys=await caches.keys();const old=keys.filter(k=>k.startsWith(PREFIX)&&k!==CACHE);await Promise.all(old.map(k=>caches.delete(k)));await self.clients.claim();})()));self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).origin!==self.location.origin||!new URL(e.request.url).pathname.startsWith(BASE))return;e.respondWith(caches.open(CACHE).then(c=>c.match(e.request,{ignoreVary:true})).then(r=>r||fetch(e.request)));});`,
         );
       },
     },

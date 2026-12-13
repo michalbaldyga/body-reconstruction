@@ -75,3 +75,5 @@ Historia domyślnie obejmuje ostatnie 30 dni i po 10 pomiarów / treningów. Nie
 Przy otwarciu aplikacji i wyborze szablonu ćwiczenia otrzymują ciężar, powtórzenia i liczbę serii z ostatniego ukończonego treningu zawierającego to ćwiczenie. Ciężar i powtórzenia pobierane są z pierwszej serii. Można je zmienić przed startem. Przycisk „Zaznacz wszystko” oznacza wszystkie serie bieżącego treningu jako wykonane.
 
 Zegar obsługuje dwie kończyny jednocześnie lub jedną na raz. W trybie jednostronnym każda seria obejmuje dwie strony rozdzielone ustawianą przerwą (domyślnie 10 s), a długa przerwa następuje dopiero po drugiej stronie. Po ostatniej serii nie ma długiej przerwy.
+
+Aktualizacja pobiera pliki z pominięciem pamięci HTTP, aby nowy pakiet offline nie zawierał starej strony z cache przeglądarki. W Ustawieniach widoczny jest identyfikator wersji; gdy nie ma nowego wydania, przycisk wyświetla potwierdzenie zamiast przeładowywać tę samą wersję.
