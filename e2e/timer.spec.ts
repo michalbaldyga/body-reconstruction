@@ -36,7 +36,7 @@ test("timer settings, exact phases, pause, navigation and completion", async ({
   await expect(
     page.getByRole("heading", { name: "Ruch 2", exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Dzisiaj", exact: true }).click();
+  await page.getByRole("button", { name: "Trening", exact: true }).click();
   await page.clock.runFor(4000);
   await page.getByRole("button", { name: "Zegar HSR", exact: true }).click();
   await expect(

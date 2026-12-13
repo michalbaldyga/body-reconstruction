@@ -1,3 +1,4 @@
+import { navigate } from "./navigation";
 import { test, expect } from "@playwright/test";
 import { newSession, defaultTemplate, day } from "../src/domain";
 
@@ -23,7 +24,7 @@ test("monitor trzech pomiarów i rozpoczęcie treningu po 71 godzinach", async (
     };
   });
   await page.goto("./");
-  await page.getByRole("button", { name: "Dane", exact: true }).click();
+  await navigate(page, "Dane");
   page.once("dialog", (dialog) => dialog.accept());
   await page.locator('input[type="file"]').setInputFiles({
     name: "backup.json",

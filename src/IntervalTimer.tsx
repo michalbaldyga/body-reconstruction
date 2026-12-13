@@ -12,7 +12,8 @@ const storageKey = "body-reconstruction-hsr-timer-v1";
 function loadSettings(): TimerSettings {
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey) || "null");
-    if (saved && validTimer(saved)) return saved;
+    const migrated = { ...timerDefaults, ...saved };
+    if (saved && validTimer(migrated)) return migrated;
   } catch {
     /* Use defaults if storage is unavailable or corrupt. */
   }
@@ -202,6 +203,11 @@ export function IntervalTimer({ visible }: { visible: boolean }) {
               </b>
             </span>
           </div>
+          {settings.unilateral && (
+            <p>
+              Strona {position?.side}/2 · {settings.sets} × 2 serie
+            </p>
+          )}
           <progress aria-label="Postęp zegara" max={total} value={elapsed} />
           <p>
             Do końca: {formatTimer(Math.ceil(total - elapsed))}
@@ -264,36 +270,61 @@ export function IntervalTimer({ visible }: { visible: boolean }) {
               Czasy w sekundach. Wpisz 0, żeby pominąć fazę, przygotowanie lub
               przerwę.
             </p>
+            <label>
+              Tryb ćwiczenia
+              <select
+                value={settings.unilateral ? "one" : "both"}
+                onChange={(event) =>
+                  setSettings({
+                    ...settings,
+                    unilateral: event.target.value === "one",
+                  })
+                }
+              >
+                <option value="both">Dwie kończyny jednocześnie</option>
+                <option value="one">Jedna kończyna na raz</option>
+              </select>
+            </label>
+            {settings.unilateral && (
+              <p>
+                Każda seria obejmuje stronę 1, krótką przerwę i stronę 2.
+                Dopiero potem następuje przerwa między seriami.
+              </p>
+            )}
             <div className="timer-settings">
-              {timerFields.map(([key, label, min, max]) => (
-                <label className={`timer-field timer-${key}`} key={key}>
-                  <span>
-                    {label}
-                    <small>
-                      {key === "reps" || key === "sets" ? "liczba" : "sekundy"}
-                    </small>
-                  </span>
-                  <input
-                    aria-label={label}
-                    type="number"
-                    inputMode="numeric"
-                    min={min}
-                    max={max}
-                    step="1"
-                    required
-                    value={Number.isNaN(settings[key]) ? "" : settings[key]}
-                    onChange={(event) =>
-                      setSettings({
-                        ...settings,
-                        [key]:
-                          event.target.value === ""
-                            ? NaN
-                            : Number(event.target.value),
-                      })
-                    }
-                  />
-                </label>
-              ))}
+              {timerFields
+                .filter(([key]) => key !== "sideRest" || settings.unilateral)
+                .map(([key, label, min, max]) => (
+                  <label className={`timer-field timer-${key}`} key={key}>
+                    <span>
+                      {label}
+                      <small>
+                        {key === "reps" || key === "sets"
+                          ? "liczba"
+                          : "sekundy"}
+                      </small>
+                    </span>
+                    <input
+                      aria-label={label}
+                      type="number"
+                      inputMode="numeric"
+                      min={min}
+                      max={max}
+                      step="1"
+                      required
+                      value={Number.isNaN(settings[key]) ? "" : settings[key]}
+                      onChange={(event) =>
+                        setSettings({
+                          ...settings,
+                          [key]:
+                            event.target.value === ""
+                              ? NaN
+                              : Number(event.target.value),
+                        })
+                      }
+                    />
+                  </label>
+                ))}
             </div>
             <label>
               Dźwięk

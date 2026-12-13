@@ -1,3 +1,4 @@
+import { navigate } from "./navigation";
 import { test, expect } from "@playwright/test";
 
 const logs = [
@@ -20,27 +21,25 @@ test("trzy wykresy liniowe: brak danych, wartości, klawiatura i przesuwanie pal
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("./");
-  await page.getByRole("button", { name: "Historia", exact: true }).click();
+  await navigate(page, "Historia");
   await expect(page.getByRole("region", { name: /^Wykres:/ })).toHaveCount(6);
   await expect(page.getByRole("slider")).toHaveCount(0);
-  await page.getByRole("button", { name: "Dane", exact: true }).click();
+  await navigate(page, "Dane");
   page.once("dialog", (dialog) => dialog.accept());
-  await page
-    .locator('input[type="file"]')
-    .setInputFiles({
-      name: "synthetic.json",
-      mimeType: "application/json",
-      buffer: Buffer.from(
-        JSON.stringify({
-          version: 1,
-          exportedAt: new Date().toISOString(),
-          logs,
-          sessions: [],
-        }),
-      ),
-    });
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "synthetic.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify({
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        logs,
+        sessions: [],
+      }),
+    ),
+  });
   await expect(page.getByRole("status")).toContainText("Kopia odtworzona");
-  await page.getByRole("button", { name: "Historia", exact: true }).click();
+  await navigate(page, "Historia");
   await expect(page.getByRole("slider")).toHaveCount(3);
   const achilles = page.getByRole("slider", {
     name: "Pomiar bólu: Achilles",
@@ -111,24 +110,22 @@ test("pojedynczy pomiar pozostaje widoczny jako punkt bez NaN", async ({
   page,
 }) => {
   await page.goto("./");
-  await page.getByRole("button", { name: "Dane", exact: true }).click();
+  await navigate(page, "Dane");
   page.once("dialog", (dialog) => dialog.accept());
-  await page
-    .locator('input[type="file"]')
-    .setInputFiles({
-      name: "single.json",
-      mimeType: "application/json",
-      buffer: Buffer.from(
-        JSON.stringify({
-          version: 1,
-          exportedAt: new Date().toISOString(),
-          logs: [logs[0]],
-          sessions: [],
-        }),
-      ),
-    });
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "single.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify({
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        logs: [logs[0]],
+        sessions: [],
+      }),
+    ),
+  });
   await expect(page.getByRole("status")).toContainText("Kopia odtworzona");
-  await page.getByRole("button", { name: "Historia", exact: true }).click();
+  await navigate(page, "Historia");
   const chart = page.getByRole("slider", {
     name: "Pomiar bólu: Achilles",
     exact: true,

@@ -1,3 +1,4 @@
+import { navigate } from "./navigation";
 import { test, expect } from "@playwright/test";
 test("poranny wpis, wznowienie i ukończenie sesji, kopia oraz offline", async ({
   page,
@@ -7,7 +8,7 @@ test("poranny wpis, wznowienie i ukończenie sesji, kopia oraz offline", async (
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("./");
   await expect(
-    page.getByRole("heading", { name: /Wracaj do ruchu/ }),
+    page.getByRole("heading", { name: "Następny trening" }),
   ).toBeVisible();
   await expect
     .poll(() =>
@@ -16,7 +17,7 @@ test("poranny wpis, wznowienie i ukończenie sesji, kopia oraz offline", async (
       ),
     )
     .toBeTruthy();
-  await page.getByRole("button", { name: "Zapisz ból" }).click();
+  await navigate(page, "Dziennik");
   // Zapis z godziny bieżącej, również gdy test uruchomiono przed 08:00.
   await page.getByLabel("Godzina pomiaru").fill(
     new Date().toLocaleTimeString("en-GB", {
@@ -32,7 +33,7 @@ test("poranny wpis, wznowienie i ukończenie sesji, kopia oraz offline", async (
     .click();
   await expect(page.getByRole("status")).toContainText("Pomiar zapisany");
   await page.reload();
-  await page.getByRole("button", { name: "Historia", exact: true }).click();
+  await navigate(page, "Historia");
   await expect(page.getByText("Achilles: 2", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "Trening", exact: true }).click();
   await page
@@ -62,7 +63,7 @@ test("poranny wpis, wznowienie i ukończenie sesji, kopia oraz offline", async (
   await expect(
     page.getByRole("button", { name: "Zatwierdź dawki i rozpocznij" }),
   ).toBeEnabled();
-  await page.getByRole("button", { name: "Dane", exact: true }).click();
+  await navigate(page, "Dane");
   const downloadPromise = page.waitForEvent("download");
   await page
     .getByRole("button", { name: "Eksportuj pełną kopię JSON" })
@@ -87,20 +88,20 @@ test("poranny wpis, wznowienie i ukończenie sesji, kopia oraz offline", async (
     path: "test-results/desktop.png",
     fullPage: true,
   });
-  await restored.getByRole("button", { name: "Dane", exact: true }).click();
+  await navigate(restored, "Dane");
   restored.once("dialog", (dialog) => dialog.accept());
   await restored
     .locator("input[type=file]")
     .setInputFiles((await download.path())!);
   await expect(restored.getByRole("status")).toContainText("Kopia odtworzona");
-  await restored.getByRole("button", { name: "Historia", exact: true }).click();
+  await navigate(restored, "Historia");
   await expect(
     restored.getByText("Achilles: 2", { exact: false }),
   ).toBeVisible();
   await expect(restored.getByText("Ukończony", { exact: false })).toBeVisible();
   await restoredContext.close();
   await page.reload();
-  await page.getByRole("button", { name: "Historia", exact: true }).click();
+  await navigate(page, "Historia");
   await expect(page.getByText("Ukończony", { exact: false })).toBeVisible();
   await page.evaluate(() => navigator.serviceWorker.ready);
   await expect
@@ -109,9 +110,9 @@ test("poranny wpis, wznowienie i ukończenie sesji, kopia oraz offline", async (
   await context.setOffline(true);
   await page.reload();
   await expect(
-    page.getByRole("heading", { name: /Wracaj do ruchu/ }),
+    page.getByRole("heading", { name: "Następny trening" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Historia", exact: true }).click();
+  await navigate(page, "Historia");
   await expect(page.getByText("Ukończony", { exact: false })).toBeVisible();
   expect(errors).toEqual([]);
   await page.screenshot({ path: "test-results/mobile.png", fullPage: true });

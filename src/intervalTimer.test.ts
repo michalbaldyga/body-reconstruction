@@ -58,3 +58,53 @@ describe("HSR timer", () => {
       expect(validTimer({ ...timerDefaults, ...changes })).toBe(false);
   });
 });
+
+describe("unilateral timing", () => {
+  const s = {
+    ...timerDefaults,
+    prepare: 5,
+    reps: 1,
+    sets: 3,
+    move1: 2,
+    hold: 0,
+    move2: 0,
+    sideRest: 10,
+    rest: 30,
+    unilateral: true,
+  };
+  it("runs both sides before the long rest and finishes after side two", () => {
+    expect(totalSeconds(s)).toBe(107);
+    expect(timerPosition(s, 5)).toMatchObject({
+      kind: "move1",
+      side: 1,
+      set: 1,
+    });
+    expect(timerPosition(s, 7)).toMatchObject({
+      kind: "switch",
+      remaining: 10,
+    });
+    expect(timerPosition(s, 17)).toMatchObject({
+      kind: "move1",
+      side: 2,
+      set: 1,
+    });
+    expect(timerPosition(s, 19)).toMatchObject({ kind: "rest", remaining: 30 });
+    expect(timerPosition(s, 49)).toMatchObject({
+      kind: "move1",
+      side: 1,
+      set: 2,
+    });
+    expect(timerPosition(s, 105)).toMatchObject({
+      kind: "move1",
+      side: 2,
+      set: 3,
+    });
+    expect(timerPosition(s, 107)).toMatchObject({ kind: "done" });
+  });
+  it("skips short and long rests when zero", () => {
+    const noRest = { ...s, prepare: 0, sideRest: 0, rest: 0 };
+    expect(totalSeconds(noRest)).toBe(12);
+    expect(timerPosition(noRest, 2)).toMatchObject({ side: 2, set: 1 });
+    expect(timerPosition(noRest, 4)).toMatchObject({ side: 1, set: 2 });
+  });
+});

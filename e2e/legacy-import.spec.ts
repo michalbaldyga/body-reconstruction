@@ -1,3 +1,4 @@
+import { navigate } from "./navigation";
 import { test, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -9,12 +10,12 @@ for (const version of [1, 2, 3]) {
     const fixture = resolve(`e2e/fixtures/backup-v${version}.json`);
     const old = JSON.parse(await readFile(fixture, "utf8"));
     await page.goto("./");
-    await page.getByRole("button", { name: "Dane", exact: true }).click();
+    await navigate(page, "Dane");
     page.once("dialog", (d) => d.accept());
     await page.locator("input[type=file]").setInputFiles(fixture);
     await expect(page.getByRole("status")).toContainText("Kopia odtworzona");
     await page.reload();
-    await page.getByRole("button", { name: "Historia", exact: true }).click();
+    await navigate(page, "Historia");
     await expect(
       page.getByRole("slider", { name: "Pomiar bólu: Achilles", exact: true }),
     ).toHaveAttribute("aria-valuetext", /1\/10/);
@@ -65,7 +66,7 @@ for (const version of [1, 2, 3]) {
         page.getByText("Ustawienie 3", { exact: true }),
       ).toBeVisible();
     }
-    await page.getByRole("button", { name: "Dane", exact: true }).click();
+    await navigate(page, "Dane");
     const downloading = page.waitForEvent("download");
     await page
       .getByRole("button", { name: "Eksportuj pełną kopię JSON" })

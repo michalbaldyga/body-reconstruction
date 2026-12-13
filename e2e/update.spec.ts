@@ -1,3 +1,4 @@
+import { navigate } from "./navigation";
 import { test, expect } from "@playwright/test";
 import { readFileSync, writeFileSync } from "node:fs";
 
@@ -22,7 +23,7 @@ test("aktualizacja w otwartej aplikacji zachowuje zapisany trening i działa pon
     const first = page.getByRole("checkbox").first();
     await first.check();
     await expect(first).toBeEnabled();
-    await page.getByRole("button", { name: "Dane", exact: true }).click();
+    await navigate(page, "Dane");
     await context.setOffline(true);
     await page
       .getByRole("button", { name: "Odśwież aplikację", exact: true })
@@ -51,7 +52,7 @@ test("aktualizacja w otwartej aplikacji zachowuje zapisany trening i działa pon
     await page.getByRole("button", { name: "Trening", exact: true }).click();
     await expect(first).toBeChecked();
     await expect(page.getByRole("checkbox")).toHaveCount(12);
-    await page.getByRole("button", { name: "Plany", exact: true }).click();
+    await navigate(page, "Plany");
     await expect(
       page.getByRole("heading", { name: "Plan początkowy", exact: true }),
     ).toBeVisible();
@@ -76,7 +77,7 @@ test("przycisk jest zawsze w Danych i nie występuje w innych zakładkach", asyn
     exact: true,
   });
   await expect(button).toHaveCount(0);
-  await page.getByRole("button", { name: "Dane", exact: true }).click();
+  await navigate(page, "Dane");
   await expect(button).toBeVisible();
   await expect(button).toBeEnabled();
   await expect(page.locator("main section.panel").last()).toContainText(
@@ -84,8 +85,8 @@ test("przycisk jest zawsze w Danych i nie występuje w innych zakładkach", asyn
   );
   await page.getByRole("button", { name: "Trening", exact: true }).click();
   await expect(button).toHaveCount(0);
-  await page.getByRole("button", { name: "Plany", exact: true }).click();
+  await navigate(page, "Plany");
   await expect(button).toHaveCount(0);
-  await page.getByRole("button", { name: "Dane", exact: true }).click();
+  await navigate(page, "Dane");
   await expect(button).toBeVisible();
 });

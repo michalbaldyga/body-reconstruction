@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   defaultTemplate,
+  withPreviousDoses,
   newSession,
   visibleSets,
   sessionSchema,
@@ -99,4 +100,27 @@ describe("Szablony i sesje", () => {
       }).success,
     ).toBe(false);
   });
+});
+
+it("copies latest completed exercise doses, ignoring unfinished sessions and preserving new exercises", () => {
+  const template = defaultTemplate();
+  const older = newSession({}, "2026-10-01T10:00:00Z", template);
+  older.ended = "2026-10-01T11:00:00Z";
+  older.sets = older.sets.map((row) => ({
+    ...row,
+    weight: 12,
+    reps: 6,
+    done: true,
+  }));
+  const newer = structuredClone(older);
+  newer.started = "2026-10-02T10:00:00Z";
+  newer.sets = newer.sets
+    .filter((row) => row.exerciseId === template.entries[0].exerciseId)
+    .map((row) => ({ ...row, weight: 20 }));
+  const active = newSession({}, "2026-10-03T10:00:00Z", template);
+  const result = withPreviousDoses(template, [newer, active, older]);
+  expect(result.entries[0].weight).toBe(20);
+  expect(result.entries[1].weight).toBe(12);
+  expect(withPreviousDoses(template, [active])).toEqual(template);
+  expect(template.entries[0].weight).not.toBe(20);
 });

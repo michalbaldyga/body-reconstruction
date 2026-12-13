@@ -21,6 +21,7 @@ import {
   day,
   painMonitor,
   newSession,
+  withPreviousDoses,
   sessionSchema,
   logSchema,
   backupSchema,
@@ -53,7 +54,7 @@ if (import.meta.env.PROD && "serviceWorker" in navigator)
 const fmt = (d: string) =>
   new Date(d).toLocaleDateString("pl-PL", { day: "numeric", month: "short" });
 function App() {
-  const [tab, setTab] = useState("Dzisiaj"),
+  const [tab, setTab] = useState("Trening"),
     [logs, setLogs] = useState<PainLog[]>([]),
     [sessions, setSessions] = useState<Session[]>([]),
     [error, setError] = useState(""),
@@ -77,6 +78,17 @@ function App() {
   const [templates, setTemplates] = useState<WorkoutTemplate[]>([]);
   const [workout, setWorkout] = useState<WorkoutTemplate>(defaultTemplate);
   const [planDirty, setPlanDirty] = useState(false);
+  const [historyDays, setHistoryDays] = useState(30);
+  const [measurementLimit, setMeasurementLimit] = useState(10);
+  const [trainingLimit, setTrainingLimit] = useState(10);
+  const inRange = (value: string) => {
+    if (!historyDays) return true;
+    const cutoff = new Date();
+    cutoff.setHours(0, 0, 0, 0);
+    cutoff.setDate(cutoff.getDate() - historyDays + 1);
+    return new Date(value).getTime() >= cutoff.getTime();
+  };
+  const filteredLogs = logs.filter((log) => inRange(log.at));
   const [historyExercise, setHistoryExercise] = useState("");
   const [editing, setEditing] = useState<Session | null>(null);
   const [editStart, setEditStart] = useState(""),
@@ -173,13 +185,13 @@ function App() {
     setSessions(stored);
     const savedTemplates = await db.templates.toArray();
     setTemplates(savedTemplates);
-    if (!ready && savedTemplates.length)
-      setWorkout(
-        structuredClone(
-          savedTemplates.find((t) => t.id === "original-plan") ??
-            savedTemplates[0],
-        ),
-      );
+    if (!ready) {
+      const template =
+        savedTemplates.find((t) => t.id === "original-plan") ??
+        savedTemplates[0] ??
+        defaultTemplate();
+      setWorkout(withPreviousDoses(template, stored));
+    }
     setReady(true);
   }
   useEffect(() => {
@@ -326,24 +338,26 @@ function App() {
         </a>
         <p className="eyebrow">TWÓJ PROCES. TWOJE TEMPO.</p>
         <nav>
-          {[
-            "Dzisiaj",
-            "Trening",
-            "Dziennik",
-            "Kalendarz",
-            "Historia",
-            "Plany",
-            "Zegar HSR",
-            "Profil",
-            "Dane",
-          ].map((t, i) => (
+          {["Trening", "Monitor", "Zegar HSR", "Ustawienia"].map((t, i) => (
             <button
               key={t}
               aria-label={t}
-              className={tab === t ? "selected" : ""}
-              onClick={() => navigate(t)}
+              className={
+                tab === t ||
+                (t === "Monitor" &&
+                  [
+                    "Historia",
+                    "Dziennik",
+                    "Kalendarz",
+                    "Edytor treningu",
+                  ].includes(tab)) ||
+                (t === "Trening" && tab === "Plany")
+                  ? "selected"
+                  : ""
+              }
+              onClick={() => navigate(t === "Monitor" ? "Historia" : t)}
             >
-              <span>{["◉", "↗", "＋", "▦", "◷", "☷", "◴", "◎", "◇"][i]}</span>
+              <span>{["↗", "◷", "◴", "◎"][i]}</span>
               {t}
             </button>
           ))}
@@ -379,124 +393,39 @@ function App() {
         ) : (
           <>
             <IntervalTimer visible={tab === "Zegar HSR"} />
-            {tab === "Dzisiaj" && (
+            {["Historia", "Dziennik", "Kalendarz"].includes(tab) && (
               <>
-                <section className="heading">
-                  <p className="eyebrow">MAŁE KROKI, TRWAŁY POSTĘP</p>
-                  <h1>
-                    Wracaj do ruchu.
-                    <br />
-                    <em>W swoim tempie.</em>
-                  </h1>
-                  <p>Zapisz reakcję. Wykonaj plan. Daj sobie czas.</p>
-                </section>
-                <section className="hero">
-                  <div>
-                    <span className="pill">TWÓJ PLAN STARTOWY</span>
-                    <h2>
-                      Twój własny plan.
-                      <br />
-                      Jeden krok dalej.
-                    </h2>
-                    <p>
-                      Twój plan i monitor bólu
-                      <br />
-                      {selectedSites
-                        .map((i) => areaName(profile, i))
-                        .join(" · ")}
-                    </p>
-                    <button className="light" onClick={() => setTab("Trening")}>
-                      {active ? "Wznów trening" : "Przejdź do treningu"}{" "}
-                      <span>↗</span>
-                    </button>
-                  </div>
-                  <div className="hero-art" aria-hidden="true">
-                    <div className="ring r1" />
-                    <div className="ring r2" />
-                    <div className="ring r3" />
-                    <span>
-                      01<span>/ PROCES</span>
-                    </span>
-                  </div>
-                </section>
-                <div className="grid three">
-                  <article>
-                    <p className="eyebrow">RYTM TYGODNIA</p>
-                    <strong>
-                      {
-                        sessions.filter(
-                          (s) =>
-                            s.ended &&
-                            Date.now() - new Date(s.ended).getTime() <
-                              7 * 864e5,
-                        ).length
-                      }
-                      <small> / 2 sesje</small>
-                    </strong>
-                    <p>Ukończone w ostatnich 7 dniach</p>
-                  </article>
-                  <article>
-                    <p className="eyebrow">PORANNY CHECK-IN</p>
-                    <strong>08:00</strong>
-                    <p>
-                      {today
-                        ? "Dzisiejszy wpis zapisany"
-                        : "Dziś jeszcze bez wpisu"}
-                    </p>
+                <h1>Monitor</h1>
+                <div className="actions subnav" aria-label="Widoki monitora">
+                  {["Historia", "Dziennik", "Kalendarz"].map((view) => (
                     <button
-                      className="text-button"
-                      onClick={() => {
-                        editDate(day(new Date()));
-                        setTab("Dziennik");
-                      }}
+                      key={view}
+                      className={tab === view ? "" : "secondary"}
+                      onClick={() => navigate(view)}
                     >
-                      {today ? "Zobacz wpis" : "Zapisz ból"} →
+                      {view}
                     </button>
-                  </article>
-                  <article>
-                    <p className="eyebrow">REGENERACJA</p>
-                    <strong>
-                      {hours === Infinity ? "—" : `${Math.floor(hours)} h`}
-                    </strong>
-                    <p>Czas od ostatniego treningu</p>
-                  </article>
+                  ))}
                 </div>
-                <section className="section-title">
-                  <h2>Jak czują się monitorowane okolice?</h2>
-                  <button
-                    className="text-button"
-                    onClick={() => setTab("Dziennik")}
-                  >
-                    Dziennik →
-                  </button>
-                </section>
-                <div className="grid three">
-                  {selectedSites.map((i) => {
-                    const s = areaName(profile, i);
-                    return (
-                      <article key={s}>
-                        <span className="site-mark">0{i + 1}</span>
-                        <h3>{s}</h3>
-                        <strong>
-                          {painValue(today, i) ?? "—"}
-                          <small> / 10</small>
-                        </strong>
-                        <p>
-                          {today ? "Dzisiejsza ocena bólu" : "Brak pomiaru"}
-                        </p>
-                      </article>
-                    );
-                  })}
-                </div>
-                <p className="footnote">
-                  Regularność jest ważniejsza od pośpiechu. Propozycje aplikacji
-                  wymagają Twojego zatwierdzenia.
-                </p>
               </>
             )}
-            {tab === "Profil" && (
+            {["Trening", "Plany"].includes(tab) && (
+              <div className="actions subnav" aria-label="Widoki treningu">
+                {["Trening", "Plany"].map((view) => (
+                  <button
+                    key={view}
+                    className={tab === view ? "" : "secondary"}
+                    onClick={() => navigate(view)}
+                  >
+                    {view === "Trening" ? "Bieżący trening" : view}
+                  </button>
+                ))}
+              </div>
+            )}
+            {tab === "Ustawienia" && (
               <>
-                <h1>Profil</h1>
+                <h1>Ustawienia</h1>
+                <h2>Profil</h2>
                 <section className="panel profile-panel">
                   <h2>Monitorowane okolice</h2>
                   <p>
@@ -610,7 +539,7 @@ function App() {
                 <h1>Poranny check-in</h1>
                 <p className="intro">
                   Raz dziennie, najlepiej o 08:00. Oceniaj osobno każdą okolicę.
-                  Listę zmienisz w zakładce Profil.
+                  Listę zmienisz w Ustawieniach.
                 </p>
                 <form onSubmit={savePain} className="panel">
                   <div className="grid two">
@@ -715,6 +644,22 @@ function App() {
                       {completedGroups(active)}/{visibleSets(active).length}{" "}
                       serii
                     </p>
+                    <div className="actions">
+                      <button
+                        disabled={busy || active.sets.every((row) => row.done)}
+                        onClick={() =>
+                          updateTraining({
+                            ...active,
+                            sets: active.sets.map((row) => ({
+                              ...row,
+                              done: true,
+                            })),
+                          })
+                        }
+                      >
+                        Zaznacz wszystko
+                      </button>
+                    </div>
                     <SessionFields
                       session={active}
                       disabled={busy}
@@ -748,6 +693,12 @@ function App() {
                                 ...active,
                                 ended: new Date().toISOString(),
                               }),
+                            );
+                            setWorkout(
+                              withPreviousDoses(workout, [
+                                ...sessions.filter((s) => s.id !== active.id),
+                                { ...active, ended: new Date().toISOString() },
+                              ]),
                             );
                             setNotice(
                               "Trening ukończony. Zapisz reakcję następnego ranka.",
@@ -801,7 +752,7 @@ function App() {
                       {!monitorSites.length ? (
                         <p>
                           Nie monitorujesz obszarów tej części ciała. Wybierz je
-                          w Profilu.
+                          w Ustawieniach.
                         </p>
                       ) : last ? (
                         <>
@@ -896,7 +847,7 @@ function App() {
                                 "Wczytać szablon? Bieżące przygotowanie treningu zostanie zastąpione.",
                               )
                             )
-                              setWorkout(structuredClone(template));
+                              setWorkout(withPreviousDoses(template, sessions));
                           }}
                         >
                           <option value="" disabled>
@@ -911,8 +862,9 @@ function App() {
                       </label>
                       <p>
                         Zmiany poniżej dotyczą tylko tego treningu. Szablony
-                        edytujesz w zakładce Plany. Po zamianie ćwiczenia ustaw
-                        ciężar i powtórzenia od nowa.
+                        edytujesz w sekcji Plany powyżej. Dawki pochodzą z
+                        ostatniego ukończonego treningu danego ćwiczenia. Po
+                        zamianie ćwiczenia ustaw ciężar i powtórzenia od nowa.
                       </p>
                     </section>
                     <PlanComposer
@@ -1037,7 +989,7 @@ function App() {
             {tab === "Historia" && (
               <>
                 <div className="section-title">
-                  <h1>Historia procesu</h1>
+                  <h2>Historia procesu</h2>
                   <button onClick={() => openSessionEditor()}>
                     Dodaj trening historyczny
                   </button>
@@ -1045,51 +997,103 @@ function App() {
                 <p className="intro">
                   Twoje rzeczywiste wpisy. Brak pomiaru pozostaje brakiem.
                 </p>
+                <label>
+                  Zakres historii
+                  <select
+                    value={historyDays}
+                    onChange={(event) =>
+                      setHistoryDays(Number(event.target.value))
+                    }
+                  >
+                    <option value={7}>Ostatni tydzień</option>
+                    <option value={30}>Ostatnie 30 dni</option>
+                    <option value={90}>Ostatnie 90 dni</option>
+                    <option value={0}>Cała historia</option>
+                  </select>
+                </label>
                 <PainCharts
-                  logs={logs}
+                  logs={filteredLogs}
                   selectedSites={selectedSites}
                   profile={profile}
                 />
                 <h2>Pomiary</h2>
+                <label>
+                  Liczba pomiarów
+                  <select
+                    value={measurementLimit}
+                    onChange={(e) =>
+                      setMeasurementLimit(Number(e.target.value))
+                    }
+                  >
+                    {[10, 25, 50, 0].map((n) => (
+                      <option key={n} value={n}>
+                        {n || "Wszystkie"}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <p className="footnote">
+                  W zakresie: {filteredLogs.length} pomiarów
+                </p>
+                {!!logs.length && !filteredLogs.length && (
+                  <p>Brak pomiarów w wybranym zakresie.</p>
+                )}
                 {!logs.length && (
                   <p>
                     Jeszcze bez pomiarów. Zacznij od dzisiejszego check-inu.
                   </p>
                 )}
-                {[...logs].reverse().map((l) => (
-                  <article className="history-row" key={l.id}>
-                    <div>
-                      <b>
-                        {fmt(l.at)} ·{" "}
-                        {new Date(l.at).toLocaleTimeString("pl-PL", {
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </b>
-                      <p>
-                        {logSiteIds(l)
-                          .map(
-                            (i) =>
-                              `${areaName(profile, i)}: ${painValue(l, i)}`,
-                          )
-                          .join(" / ")}
-                      </p>
-                      <small>
-                        {l.context || "Bez kontekstu"} {l.note && `· ${l.note}`}
-                      </small>
-                    </div>
-                    <button
-                      className="text-button"
-                      onClick={() => {
-                        editDate(l.date);
-                        setTab("Dziennik");
-                      }}
-                    >
-                      Edytuj
-                    </button>
-                  </article>
-                ))}
+                {[...filteredLogs]
+                  .reverse()
+                  .slice(0, measurementLimit || undefined)
+                  .map((l) => (
+                    <article className="history-row" key={l.id}>
+                      <div>
+                        <b>
+                          {fmt(l.at)} ·{" "}
+                          {new Date(l.at).toLocaleTimeString("pl-PL", {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </b>
+                        <p>
+                          {logSiteIds(l)
+                            .map(
+                              (i) =>
+                                `${areaName(profile, i)}: ${painValue(l, i)}`,
+                            )
+                            .join(" / ")}
+                        </p>
+                        <small>
+                          {l.context || "Bez kontekstu"}{" "}
+                          {l.note && `· ${l.note}`}
+                        </small>
+                      </div>
+                      <button
+                        className="text-button"
+                        onClick={() => {
+                          editDate(l.date);
+                          setTab("Dziennik");
+                        }}
+                      >
+                        Edytuj
+                      </button>
+                    </article>
+                  ))}
                 <h2>Treningi</h2>
+                <label>
+                  Liczba treningów
+                  <select
+                    value={trainingLimit}
+                    onChange={(e) => setTrainingLimit(Number(e.target.value))}
+                  >
+                    {[10, 25, 50, 0].map((n) => (
+                      <option key={n} value={n}>
+                        {n || "Wszystkie"}
+                      </option>
+                    ))}
+                  </select>
+                </label>
                 {!sessions.length && <p>Jeszcze bez treningów.</p>}
                 <label>
                   Filtr ćwiczenia w historii
@@ -1117,12 +1121,14 @@ function App() {
                     s.sets.some((row) => row.exerciseId === historyExercise),
                   ) && <p>Brak treningów tego ćwiczenia.</p>}
                 {[...sessions]
+                  .filter((s) => inRange(s.started))
                   .filter(
                     (s) =>
                       !historyExercise ||
                       s.sets.some((row) => row.exerciseId === historyExercise),
                   )
                   .reverse()
+                  .slice(0, trainingLimit || undefined)
                   .map((s) => (
                     <details className="panel" key={s.id}>
                       <summary>
@@ -1190,9 +1196,9 @@ function App() {
                 }}
               />
             )}
-            {tab === "Dane" && (
+            {tab === "Ustawienia" && (
               <>
-                <h1>Twoje dane, u Ciebie</h1>
+                <h2>Twoje dane, u Ciebie</h2>
                 <p className="intro">
                   Baza jest na tym urządzeniu. Zmiana adresu aplikacji,
                   przeglądarki lub wyczyszczenie pamięci może oznaczać osobną

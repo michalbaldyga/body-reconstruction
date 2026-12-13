@@ -1,3 +1,4 @@
+import { navigate } from "./navigation";
 import { test, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -6,7 +7,7 @@ test("zwarty profil, własne obszary, pomiary i filtr góra/dół", async ({
   page,
 }) => {
   await page.goto("./");
-  await page.getByRole("button", { name: "Profil", exact: true }).click();
+  await navigate(page, "Profil");
   const row = page.locator(".monitor-option").filter({ hasText: "Achilles" });
   const label = await row.locator("span").boundingBox();
   const checkbox = await row.getByRole("checkbox").boundingBox();
@@ -41,7 +42,7 @@ test("zwarty profil, własne obszary, pomiary i filtr góra/dół", async ({
     fullPage: true,
   });
   await page.reload();
-  await page.getByRole("button", { name: "Dziennik", exact: true }).click();
+  await navigate(page, "Dziennik");
   await page.getByLabel("Godzina pomiaru").fill("00:00");
   for (const select of await page.locator(".pain-row select").all())
     await select.selectOption("2");
@@ -52,7 +53,7 @@ test("zwarty profil, własne obszary, pomiary i filtr góra/dół", async ({
     .getByRole("button", { name: "Zapisz pomiar", exact: true })
     .click();
   await expect(page.getByRole("status")).toContainText("Pomiar zapisany");
-  await page.getByRole("button", { name: "Historia", exact: true }).click();
+  await navigate(page, "Historia");
   await expect(
     page.getByRole("slider", {
       name: "Pomiar bólu: Lewe przedramię",
@@ -60,7 +61,7 @@ test("zwarty profil, własne obszary, pomiary i filtr góra/dół", async ({
     }),
   ).toHaveAttribute("aria-valuetext", /6\/10/);
   // Ukończony trening zapewnia pełny monitor trzech dni, bez zmieniania istniejących pomiarów.
-  await page.getByRole("button", { name: "Dane", exact: true }).click();
+  await navigate(page, "Dane");
   const downloading = page.waitForEvent("download");
   await page
     .getByRole("button", { name: "Eksportuj pełną kopię JSON" })
@@ -79,13 +80,11 @@ test("zwarty profil, własne obszary, pomiary i filtr góra/dół", async ({
   session.ended = new Date(at.getTime() + 120000).toISOString();
   data.sessions = [session];
   page.once("dialog", (d) => d.accept());
-  await page
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "custom.json",
-      mimeType: "application/json",
-      buffer: Buffer.from(JSON.stringify(data)),
-    });
+  await page.locator("input[type=file]").setInputFiles({
+    name: "custom.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(data)),
+  });
   await expect(page.getByRole("status")).toContainText("Kopia odtworzona");
   await page.getByRole("button", { name: "Trening", exact: true }).click();
   const monitor = page.getByRole("region", {

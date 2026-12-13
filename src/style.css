@@ -1082,3 +1082,9 @@ label.monitor-option input[type="checkbox"] {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.subnav { margin-bottom: 24px; flex-wrap: wrap; }
+@media (max-width: 760px) {
+  nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  nav button { min-width: 0; padding: 10px 4px; }
+}

@@ -47,6 +47,9 @@ function PainChart({
       ? selected
       : logs.length - 1;
   const current = logs[index];
+  const average = logs.length
+    ? logs.reduce((sum, log) => sum + painValue(log, site)!, 0) / logs.length
+    : 0;
   const start = logs[0] && dayTime(logs[0]),
     end = logs.at(-1) && dayTime(logs.at(-1)!);
   const x = (log: PainLog) =>
@@ -109,6 +112,10 @@ function PainChart({
               <small>/10</small>
             </strong>
           </p>
+          <p className="footnote">
+            Średnia w wybranym zakresie: {average.toFixed(1)}/10 · linia
+            przerywana
+          </p>
           <svg
             ref={svg}
             viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
@@ -143,6 +150,16 @@ function PainChart({
                 </text>
               </g>
             ))}
+            <line
+              aria-label={`Średnia: ${average.toFixed(1)}`}
+              x1={LEFT}
+              x2={RIGHT}
+              y1={y(average)}
+              y2={y(average)}
+              stroke="#e9d8a6"
+              strokeWidth={2}
+              strokeDasharray="8 4"
+            />
             {logs.slice(1).map((log, i) => (
               <line
                 key={log.id}
@@ -236,7 +253,7 @@ export function PainCharts({
   );
   return (
     <section aria-label="Trendy bólu">
-      <h2>Ból · ostatnie 14 pomiarów</h2>
+      <h2>Ból · wybrany zakres</h2>
       <p className="footnote">
         Przesuwaj palcem po wykresie lub wskaż punkt, aby odczytać datę, godzinę
         i wartość. Na komputerze możesz też używać strzałek. Oś czasu pokazuje
@@ -247,9 +264,7 @@ export function PainCharts({
         <PainChart
           key={site}
           name={areaName(profile, site)}
-          logs={recent
-            .filter((log) => painValue(log, site) !== undefined)
-            .slice(-14)}
+          logs={recent.filter((log) => painValue(log, site) !== undefined)}
           site={site}
           color={["#91d5a7", "#c3d994", "#efb47c"][site % 3]}
         />

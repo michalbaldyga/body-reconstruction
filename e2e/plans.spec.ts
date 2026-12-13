@@ -1,3 +1,4 @@
+import { navigate } from "./navigation";
 import { test, expect } from "@playwright/test";
 import { exercises, newSession } from "../src/domain";
 
@@ -6,7 +7,7 @@ test("Lower A/B, filtrowanie bazy, kopia sesji, zamiana i pełna kopia danych", 
   browser,
 }) => {
   await page.goto("./");
-  await page.getByRole("button", { name: "Plany", exact: true }).click();
+  await navigate(page, "Plany");
   await expect(
     page.getByRole("heading", { name: "Plan początkowy", exact: true }),
   ).toBeVisible();
@@ -84,7 +85,7 @@ test("Lower A/B, filtrowanie bazy, kopia sesji, zamiana i pełna kopia danych", 
   await expect(page.getByRole("checkbox")).toHaveCount(6);
   await expect(page.getByText("Guma lekka", { exact: true })).toBeVisible();
   // Edycja szablonu nie zmienia rozpoczętej sesji.
-  await page.getByRole("button", { name: "Plany", exact: true }).click();
+  await navigate(page, "Plany");
   await page
     .getByRole("button", { name: "Edytuj: Lower A", exact: true })
     .click();
@@ -125,7 +126,7 @@ test("Lower A/B, filtrowanie bazy, kopia sesji, zamiana i pełna kopia danych", 
     .getByRole("button", { name: "Zakończ trening", exact: true })
     .click();
   await expect(page.getByRole("status")).toContainText("Trening ukończony");
-  await page.getByRole("button", { name: "Plany", exact: true }).click();
+  await navigate(page, "Plany");
   // Zamiana ćwiczenia dotyczyła sesji, szablon nadal ma leg press.
   const a = page.getByRole("article").filter({
     has: page.getByRole("heading", { name: "Lower A", exact: true }),
@@ -138,7 +139,7 @@ test("Lower A/B, filtrowanie bazy, kopia sesji, zamiana i pełna kopia danych", 
   await expect(
     page.getByRole("heading", { name: "Lower A", exact: true }),
   ).toHaveCount(0);
-  await page.getByRole("button", { name: "Historia", exact: true }).click();
+  await navigate(page, "Historia");
   await page.locator("details summary").click();
   await expect(page.locator("details")).toContainText("Lower A");
   await expect(page.locator("details")).toContainText("6/6 serii");
@@ -154,7 +155,7 @@ test("Lower A/B, filtrowanie bazy, kopia sesji, zamiana i pełna kopia danych", 
   await page
     .getByLabel("Filtr ćwiczenia w historii", { exact: true })
     .selectOption("");
-  await page.getByRole("button", { name: "Dane", exact: true }).click();
+  await navigate(page, "Dane");
   const downloadPromise = page.waitForEvent("download");
   await page
     .getByRole("button", { name: "Eksportuj pełną kopię JSON" })
@@ -164,20 +165,20 @@ test("Lower A/B, filtrowanie bazy, kopia sesji, zamiana i pełna kopia danych", 
   try {
     const other = await restored.newPage();
     await other.goto("./");
-    await other.getByRole("button", { name: "Dane", exact: true }).click();
+    await navigate(other, "Dane");
     other.once("dialog", (dialog) => dialog.accept());
     await other
       .locator('input[type="file"]')
       .setInputFiles((await download.path())!);
     await expect(other.getByRole("status")).toContainText("Kopia odtworzona");
-    await other.getByRole("button", { name: "Plany", exact: true }).click();
+    await navigate(other, "Plany");
     await expect(
       other.getByRole("heading", { name: "Lower B", exact: true }),
     ).toBeVisible();
     await expect(
       other.getByRole("heading", { name: "Lower A", exact: true }),
     ).toHaveCount(0);
-    await other.getByRole("button", { name: "Historia", exact: true }).click();
+    await navigate(other, "Historia");
     await expect(other.locator("details summary")).toContainText("Lower A");
   } finally {
     await restored.close();
@@ -229,10 +230,10 @@ test("aktualizacja istniejącej bazy v1 zachowuje trening i dodaje szablon", asy
   await page.goto("./");
   await page.getByRole("button", { name: "Trening", exact: true }).click();
   await expect(page.getByRole("checkbox")).toHaveCount(12);
-  await page.getByRole("button", { name: "Plany", exact: true }).click();
+  await navigate(page, "Plany");
   await expect(
     page.getByRole("heading", { name: "Plan początkowy", exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Historia", exact: true }).click();
+  await navigate(page, "Historia");
   await expect(page.locator("details summary")).toContainText("W trakcie");
 });

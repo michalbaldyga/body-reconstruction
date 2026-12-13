@@ -476,3 +476,31 @@ export function upperTemplate(): WorkoutTemplate {
     })),
   };
 }
+
+// Use the latest completed occurrence of each exercise, even across templates.
+export function withPreviousDoses(
+  template: WorkoutTemplate,
+  sessions: Session[],
+): WorkoutTemplate {
+  const completed = sessions
+    .filter((s) => s.ended)
+    .sort((a, b) => b.started.localeCompare(a.started));
+  return {
+    ...structuredClone(template),
+    entries: template.entries.map((entry) => {
+      const previous = completed.find((s) =>
+        s.sets.some((row) => row.exerciseId === entry.exerciseId),
+      );
+      if (!previous) return { ...entry };
+      const rows = visibleSets(previous).filter(
+        (row) => row.exerciseId === entry.exerciseId,
+      );
+      return {
+        ...entry,
+        sets: rows.length,
+        weight: rows[0].weight,
+        reps: rows[0].reps,
+      };
+    }),
+  };
+}

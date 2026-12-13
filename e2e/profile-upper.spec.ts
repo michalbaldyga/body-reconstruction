@@ -1,10 +1,11 @@
+import { navigate } from "./navigation";
 import { test, expect } from "@playwright/test";
 
 test("profil zachowuje pomiary po odznaczeniu okolicy i uruchamia plan góry", async ({
   page,
 }) => {
   await page.goto("./");
-  await page.getByRole("button", { name: "Dziennik", exact: true }).click();
+  await navigate(page, "Dziennik");
   await page.getByLabel("Godzina pomiaru").fill("00:00");
   for (const select of await page.locator(".pain-row select").all())
     await select.selectOption("2");
@@ -15,7 +16,7 @@ test("profil zachowuje pomiary po odznaczeniu okolicy i uruchamia plan góry", a
     .getByRole("button", { name: "Zapisz pomiar", exact: true })
     .click();
   await expect(page.getByRole("status")).toContainText("Pomiar zapisany");
-  await page.getByRole("button", { name: "Profil", exact: true }).click();
+  await navigate(page, "Profil");
   const trapezius = page.getByRole("checkbox", {
     name: "Czworoboczny",
     exact: true,
@@ -23,7 +24,7 @@ test("profil zachowuje pomiary po odznaczeniu okolicy i uruchamia plan góry", a
   await trapezius.uncheck();
   await expect(trapezius).toBeEnabled();
   await page.reload();
-  await page.getByRole("button", { name: "Dziennik", exact: true }).click();
+  await navigate(page, "Dziennik");
   await expect(page.locator(".pain-row select")).toHaveCount(5);
   await page
     .getByRole("combobox", { name: "Achilles", exact: true })
@@ -33,17 +34,17 @@ test("profil zachowuje pomiary po odznaczeniu okolicy i uruchamia plan góry", a
     .getByRole("button", { name: "Zapisz pomiar", exact: true })
     .click();
   await expect(page.getByRole("status")).toContainText("Pomiar zapisany");
-  await page.getByRole("button", { name: "Profil", exact: true }).click();
+  await navigate(page, "Profil");
   await trapezius.check();
   await expect(trapezius).toBeEnabled();
-  await page.getByRole("button", { name: "Dziennik", exact: true }).click();
+  await navigate(page, "Dziennik");
   await expect(
     page.getByRole("combobox", { name: "Czworoboczny", exact: true }),
   ).toHaveValue("7");
   await expect(
     page.getByRole("combobox", { name: "Achilles", exact: true }),
   ).toHaveValue("0");
-  await page.getByRole("button", { name: "Historia", exact: true }).click();
+  await navigate(page, "Historia");
   await expect(
     page.getByRole("slider", {
       name: "Pomiar bólu: Czworoboczny",
