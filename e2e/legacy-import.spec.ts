@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
 for (const version of [1, 2, 3]) {
-  test(`import rzeczywistego formatu v${version}: historia, aktywny trening, brak dopisanych ocen, eksport v4`, async ({
+  test(`import rzeczywistego formatu v${version}: historia, aktywny trening, brak dopisanych ocen, eksport v5`, async ({
     page,
   }) => {
     const fixture = resolve(`e2e/fixtures/backup-v${version}.json`);
@@ -75,7 +75,7 @@ for (const version of [1, 2, 3]) {
     const exported = JSON.parse(
       await readFile((await (await downloading).path())!, "utf8"),
     );
-    expect(exported.version).toBe(4);
+    expect(exported.version).toBe(5);
     expect(exported.logs).toEqual(old.logs);
     expect(exported.sessions).toEqual(old.sessions);
     if (version >= 2) expect(exported.templates).toEqual(old.templates);

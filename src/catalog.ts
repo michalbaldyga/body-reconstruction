@@ -1,3 +1,4 @@
+import { z } from "zod";
 export type Exercise = {
   id: string;
   name: string;
@@ -8,6 +9,7 @@ export type Exercise = {
   reps: number;
   step: number;
   equipment?: string;
+  weightMode?: "total" | "additional";
 };
 export const exercises: Exercise[] = [
   {
@@ -559,5 +561,38 @@ export const exerciseCatalog: Exercise[] = [
     step: 0,
   },
 ];
-export const exerciseById = (id: string) =>
-  exerciseCatalog.find((e) => e.id === id)!;
+export const builtInExercises = [...exerciseCatalog];
+export const customExerciseSchema = z.object({
+  id: z
+    .string()
+    .regex(
+      /^custom-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+    ),
+  name: z.string().trim().min(1, "Wpisz nazwę ćwiczenia").max(100),
+  equipment: z.string().trim().min(1).max(80),
+  detail: z.string().trim().max(1000),
+  unilateral: z.boolean(),
+  weightMode: z.enum(["total", "additional"]),
+  sites: z.array(z.number().int().min(0)).max(112),
+  weight: z.literal(0),
+  reps: z.number().int().min(0).max(50),
+  step: z.literal(0),
+});
+export type CustomExercise = z.infer<typeof customExerciseSchema>;
+// A cache of the persisted library, refreshed only after validated DB reads/writes.
+export function setCustomExercises(entries: CustomExercise[]) {
+  const parsed = z.array(customExerciseSchema).max(500).parse(entries);
+  if (new Set(parsed.map((e) => e.id)).size !== parsed.length)
+    throw Error("Powtórzone ćwiczenia");
+  exerciseCatalog.splice(
+    builtInExercises.length,
+    exerciseCatalog.length,
+    ...parsed,
+  );
+}
+export const exerciseById = (id: string) => {
+  const exercise = exerciseCatalog.find((e) => e.id === id);
+  if (!exercise)
+    throw Error("Brak definicji ćwiczenia. Odtwórz pełną kopię danych.");
+  return exercise;
+};

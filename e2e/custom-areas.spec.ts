@@ -69,7 +69,7 @@ test("zwarty profil, własne obszary, pomiary i filtr góra/dół", async ({
   const data = JSON.parse(
     await readFile((await (await downloading).path())!, "utf8"),
   );
-  expect(data.version).toBe(4);
+  expect(data.version).toBe(5);
   expect(data.profile.customSites).toHaveLength(2);
   const legacy = JSON.parse(
     await readFile(resolve("e2e/fixtures/backup-v2.json"), "utf8"),

@@ -18,6 +18,13 @@ function applyPlan(
   return sessionSchema.parse({
     ...session,
     plan,
+    ...(session.exerciseSnapshots
+      ? {
+          exerciseSnapshots: session.exerciseSnapshots.filter((e) =>
+            plan.some((entry) => entry.exerciseId === e.id),
+          ),
+        }
+      : {}),
     sets: plan.flatMap((e) =>
       sets.filter((s) => s.exerciseId === e.exerciseId),
     ),
@@ -43,7 +50,21 @@ export function addSessionExercise(
     name: "Trening",
     entries: [entry],
   });
-  return applyPlan(session, [...plan, entry], [...session.sets, ...added.sets]);
+  return applyPlan(
+    {
+      ...session,
+      ...(added.exerciseSnapshots
+        ? {
+            exerciseSnapshots: [
+              ...(session.exerciseSnapshots ?? []),
+              ...added.exerciseSnapshots,
+            ],
+          }
+        : {}),
+    },
+    [...plan, entry],
+    [...session.sets, ...added.sets],
+  );
 }
 
 export function removeSessionExercise(

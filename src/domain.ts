@@ -30,22 +30,39 @@ export const customSiteSchema = z.object({
   ),
   name: z.string().trim().min(1, "Wpisz nazwę obszaru").max(80),
   group: z.enum(["lower", "upper"]),
+  archived: z.boolean().optional(),
 });
 export const profileSchema = z
   .object({
     id: z.literal("profile"),
     monitoredSites: monitoredSitesSchema,
     customSites: z.array(customSiteSchema).max(100).default([]),
+    areaOverrides: z
+      .array(
+        z.object({
+          id: z
+            .number()
+            .int()
+            .min(0)
+            .max(sites.length - 1),
+          name: z.string().trim().min(1).max(80),
+          group: z.enum(["lower", "upper"]),
+          archived: z.boolean().optional(),
+        }),
+      )
+      .max(sites.length)
+      .optional(),
   })
   .superRefine((profile, ctx) => {
     const known = new Set([
       ...sites.map((_, id) => id),
       ...profile.customSites.map((s) => s.id),
     ]);
-    const names = [...sites, ...profile.customSites.map((s) => s.name)].map(
-      normalizeAreaName,
-    );
+    const allAreas = profileAreas(profile, true);
+    const names = allAreas.map((s) => normalizeAreaName(s.name));
     if (
+      new Set((profile.areaOverrides ?? []).map((s) => s.id)).size !==
+        (profile.areaOverrides ?? []).length ||
       new Set(names).size !== names.length ||
       new Set(profile.customSites.map((s) => s.id)).size !==
         profile.customSites.length
@@ -54,7 +71,11 @@ export const profileSchema = z
         code: "custom",
         message: "Taki obszar już istnieje",
       });
-    if (profile.monitoredSites.some((id) => !known.has(id)))
+    if (
+      profile.monitoredSites.some(
+        (id) => !known.has(id) || allAreas.find((a) => a.id === id)?.archived,
+      )
+    )
       ctx.addIssue({ code: "custom", message: "Nieznany monitorowany obszar" });
   });
 function normalizeAreaName(name: string) {
@@ -66,19 +87,22 @@ export const defaultProfile = (): Profile => ({
   monitoredSites: [...defaultMonitoredSites],
   customSites: [],
 });
-export function profileAreas(profile: Profile) {
+export function profileAreas(profile: Profile, includeArchived = false) {
   return [
     ...sites.map((name, id) => ({
       id,
       name,
       group: (id < 3 ? "lower" : "upper") as BodyGroup,
+      archived: false,
+      ...profile.areaOverrides?.find((area) => area.id === id),
     })),
     ...profile.customSites,
-  ];
+  ].filter((area) => includeArchived || !area.archived);
 }
 export function areaName(profile: Profile, id: number) {
   return (
-    profileAreas(profile).find((s) => s.id === id)?.name ?? "Nieznany obszar"
+    profileAreas(profile, true).find((s) => s.id === id)?.name ??
+    "Nieznany obszar"
   );
 }
 export function addCustomSite(
@@ -100,12 +124,16 @@ import {
   exercises,
   exerciseCatalog,
   exerciseById,
+  builtInExercises,
+  customExerciseSchema,
   type Exercise,
 } from "./catalog";
 export {
   exercises,
   exerciseCatalog,
   exerciseById,
+  customExerciseSchema,
+  type CustomExercise,
   type Exercise,
 } from "./catalog";
 export const doseSchema = z.object({
@@ -116,7 +144,9 @@ export type Dose = z.infer<typeof doseSchema>;
 export const exerciseIdSchema = z
   .string()
   .refine(
-    (id) => exerciseCatalog.some((e) => e.id === id),
+    (id) =>
+      builtInExercises.some((e) => e.id === id) ||
+      customExerciseSchema.shape.id.safeParse(id).success,
     "Nieznane ćwiczenie",
   );
 export const planEntrySchema = z.object({
@@ -204,6 +234,7 @@ export const sessionSchema = z
     sets: z.array(setSchema).min(1).max(600),
     plan: planEntriesSchema.optional(),
     planName: z.string().max(80).optional(),
+    exerciseSnapshots: z.array(customExerciseSchema).max(30).optional(),
     templateId: z.string().optional(),
     note: z.string().max(2000),
     prescribed: z
@@ -215,9 +246,20 @@ export const sessionSchema = z
   })
   .superRefine((s, ctx) => {
     const entries = s.plan ?? defaultTemplate().entries;
+    const snapshots = s.exerciseSnapshots ?? [];
+    if (new Set(snapshots.map((e) => e.id)).size !== snapshots.length)
+      ctx.addIssue({ code: "custom", message: "Powtórzone definicje ćwiczeń" });
     const expected = entries.flatMap((entry) => {
-      const e = exerciseById(entry.exerciseId);
-      if (!e) return [];
+      const e =
+        snapshots.find((e) => e.id === entry.exerciseId) ??
+        builtInExercises.find((e) => e.id === entry.exerciseId);
+      if (!e) {
+        ctx.addIssue({
+          code: "custom",
+          message: "Brak definicji ćwiczenia w treningu",
+        });
+        return [];
+      }
       return (e.unilateral ? ["L", "P"] : ["both"]).flatMap((side) =>
         Array.from(
           { length: entry.sets },
@@ -304,7 +346,14 @@ export function validateHistoricalSession(
 }
 export const backupSchema = z
   .object({
-    version: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
+    version: z.union([
+      z.literal(1),
+      z.literal(2),
+      z.literal(3),
+      z.literal(4),
+      z.literal(5),
+    ]),
+    customExercises: z.array(customExerciseSchema).max(500).optional(),
     templates: z.array(templateSchema).max(200).optional(),
     profile: profileSchema.optional(),
     exportedAt: z.string().datetime(),
@@ -312,12 +361,45 @@ export const backupSchema = z
     sessions: z.array(sessionSchema).max(10000),
   })
   .superRefine((data, ctx) => {
+    if (data.version >= 5 && !data.customExercises)
+      ctx.addIssue({
+        code: "custom",
+        message: "Brak biblioteki własnych ćwiczeń",
+      });
+    const library = data.customExercises ?? [];
+    const knownExercises = new Set(
+      [...builtInExercises, ...library].map((e) => e.id),
+    );
+    if (
+      new Set(library.map((e) => e.id)).size !== library.length ||
+      data.templates?.some((t) =>
+        t.entries.some((e) => !knownExercises.has(e.exerciseId)),
+      ) ||
+      data.sessions.some((s) =>
+        s.sets.some((e) => !knownExercises.has(e.exerciseId)),
+      )
+    )
+      ctx.addIssue({
+        code: "custom",
+        message: "Brak definicji ćwiczenia lub powtórzone identyfikatory",
+      });
+    if (
+      data.version < 5 &&
+      (library.length ||
+        data.profile?.areaOverrides?.length ||
+        data.profile?.customSites.some((a) => a.archived) ||
+        data.sessions.some((s) => s.exerciseSnapshots?.length))
+    )
+      ctx.addIssue({
+        code: "custom",
+        message: "Nowe ustawienia i ćwiczenia wymagają kopii v5",
+      });
     if (data.version >= 2 && !data.templates)
       ctx.addIssue({ code: "custom", message: "Brak planów w kopii" });
     if (data.version >= 3 && !data.profile)
       ctx.addIssue({ code: "custom", message: "Brak profilu w kopii" });
     const knownAreas = new Set(
-      profileAreas(data.profile ?? defaultProfile()).map((s) => s.id),
+      profileAreas(data.profile ?? defaultProfile(), true).map((s) => s.id),
     );
     if (
       data.logs.some((log) => logSiteIds(log).some((id) => !knownAreas.has(id)))
@@ -385,6 +467,13 @@ export function newSession(
     started: at,
     note: "",
     ruleVersion: "0.2-manual",
+    ...(plan.some((e) => e.exerciseId.startsWith("custom-"))
+      ? {
+          exerciseSnapshots: plan
+            .filter((e) => e.exerciseId.startsWith("custom-"))
+            .map((e) => customExerciseSchema.parse(exerciseById(e.exerciseId))),
+        }
+      : {}),
     ...(template
       ? {
           plan: structuredClone(plan),
@@ -418,7 +507,10 @@ export function sessionExercises(session: Session) {
     session.plan?.map((e) => e.exerciseId) ?? [
       ...new Set(session.sets.map((s) => s.exerciseId)),
     ]
-  ).map(exerciseById);
+  ).map(
+    (id) =>
+      session.exerciseSnapshots?.find((e) => e.id === id) ?? exerciseById(id),
+  );
 }
 export function sessionPlan(session: Session): PlanEntry[] {
   return (
@@ -456,6 +548,10 @@ export function replaceSessionExercise(
     ...session,
     plan,
     prescribed: replacement.prescribed,
+    exerciseSnapshots: [
+      ...(session.exerciseSnapshots ?? []).filter((e) => e.id !== from),
+      ...(replacement.exerciseSnapshots ?? []).filter((e) => e.id === to),
+    ],
     sets: plan.flatMap((entry) =>
       entry.exerciseId === to
         ? replacement.sets.filter((s) => s.exerciseId === to)
@@ -516,4 +612,33 @@ export function withPreviousDoses(
       };
     }),
   };
+}
+
+export function editArea(
+  profile: Profile,
+  id: number,
+  patch: { name: string; group: BodyGroup; archived?: boolean },
+): Profile {
+  const current = profileAreas(profile, true).find((a) => a.id === id);
+  if (!current) throw Error("Nieznany obszar");
+  const result = profileSchema.safeParse({
+    ...profile,
+    ...(id < sites.length
+      ? {
+          areaOverrides: [
+            ...(profile.areaOverrides ?? []).filter((a) => a.id !== id),
+            { ...current, ...patch },
+          ],
+        }
+      : {
+          customSites: profile.customSites.map((a) =>
+            a.id === id ? { ...a, ...patch } : a,
+          ),
+        }),
+    monitoredSites: patch.archived
+      ? profile.monitoredSites.filter((value) => value !== id)
+      : profile.monitoredSites,
+  });
+  if (!result.success) throw Error(result.error.issues[0].message);
+  return result.data;
 }

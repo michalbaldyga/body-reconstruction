@@ -114,8 +114,12 @@ export function SessionFields({
                 <small>
                   {e.unilateral
                     ? "Na stronę · wspólny wpis L+P"
-                    : "Ciężar całkowity"}
-                  {e.id === "calf" ? " · kg dodatkowe" : ""}
+                    : e.weightMode === "additional"
+                      ? "Ćwiczenie obustronne"
+                      : "Ciężar całkowity"}
+                  {e.weightMode === "additional" || e.id === "calf"
+                    ? " · kg dodatkowe"
+                    : ""}
                 </small>
               </span>
               <span className="exercise-count">

@@ -23,7 +23,9 @@ test("trzy wykresy liniowe: brak danych, wartości, klawiatura i przesuwanie pal
   await page.goto("./");
   await navigate(page, "Historia");
   await expect(page.getByRole("region", { name: /^Wykres:/ })).toHaveCount(6);
-  await expect(page.getByRole("slider")).toHaveCount(0);
+  await expect(page.getByRole("slider", { name: /^Pomiar bólu:/ })).toHaveCount(
+    0,
+  );
   await navigate(page, "Dane");
   page.once("dialog", (dialog) => dialog.accept());
   await page.locator('input[type="file"]').setInputFiles({
@@ -40,7 +42,9 @@ test("trzy wykresy liniowe: brak danych, wartości, klawiatura i przesuwanie pal
   });
   await expect(page.getByRole("status")).toContainText("Kopia odtworzona");
   await navigate(page, "Historia");
-  await expect(page.getByRole("slider")).toHaveCount(3);
+  await expect(page.getByRole("slider", { name: /^Pomiar bólu:/ })).toHaveCount(
+    3,
+  );
   const achilles = page.getByRole("slider", {
     name: "Pomiar bólu: Achilles",
     exact: true,

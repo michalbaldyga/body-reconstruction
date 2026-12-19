@@ -1,11 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { db, exportBackup, importBackup } from "./db";
+import { db, exportBackup, importBackup, refreshExerciseLibrary } from "./db";
 import {
-  sites,
   profileAreas,
   areaName,
-  addCustomSite,
   type BodyGroup,
   defaultProfile,
   profileSchema,
@@ -30,11 +28,14 @@ import {
 } from "./domain";
 import "./style.css";
 import "./training.css";
+import "./theme.css";
 import { SessionFields } from "./SessionFields";
+import { AreaSettings } from "./AreaSettings";
 import { Training } from "./Training";
 import { NavIcon } from "./NavIcon";
 import { finishSession } from "./training";
 import { Plans } from "./Plans";
+import { ProgressChart } from "./ProgressChart";
 import { PainCharts } from "./PainCharts";
 import { AppUpdater } from "./AppUpdater";
 import { IntervalTimer } from "./IntervalTimer";
@@ -95,8 +96,6 @@ function App() {
   const [profile, setProfile] = useState(defaultProfile);
   const selectedSites = profile.monitoredSites;
   const areas = profileAreas(profile);
-  const [customAreaName, setCustomAreaName] = useState("");
-  const [customAreaGroup, setCustomAreaGroup] = useState<BodyGroup>("upper");
   const [monitorGroup, setMonitorGroup] = useState<BodyGroup>("lower");
   const monitorSites = areas.filter(
     (area) => area.group === monitorGroup && selectedSites.includes(area.id),
@@ -202,6 +201,7 @@ function App() {
     });
   }
   async function refresh() {
+    await refreshExerciseLibrary();
     const stored = await db.sessions.orderBy("started").toArray();
     setLogs(await db.logs.orderBy("date").toArray());
     setProfile(
@@ -383,7 +383,10 @@ function App() {
     <div className={"shell " + (tab === "Trening" ? "training-shell" : "")}>
       <aside>
         <a className="brand" href="#" onClick={(e) => e.preventDefault()}>
-          <span className="brand-icon">↗</span> Body
+          <span className="brand-icon">
+            <NavIcon name={0} />
+          </span>{" "}
+          Body
           <br />
           <span>Reconstruction</span>
         </a>
@@ -465,113 +468,27 @@ function App() {
             {tab === "Ustawienia" && (
               <>
                 <h1>Ustawienia</h1>
-                <h2>Profil</h2>
-                <section className="panel profile-panel">
-                  <h2>Monitorowane okolice</h2>
-                  <p>
-                    Wybierz obszary do dziennika i wykresów. Zmiany zapisują się
-                    automatycznie.
-                  </p>
-                  <p className="footnote">
-                    Odznaczenie obszaru zachowuje jego historię. Wybierz
-                    przynajmniej jeden.
-                  </p>
-                  {["Dół ciała", "Góra ciała"].map((group, groupIndex) => (
-                    <fieldset
-                      key={group}
-                      className="monitor-options"
-                      disabled={busy}
-                    >
-                      <legend>{group}</legend>
-                      {areas.map(
-                        ({ name: label, id: i, group: areaGroup }) =>
-                          areaGroup ===
-                            (groupIndex === 0 ? "lower" : "upper") && (
-                            <label key={i} className="monitor-option">
-                              <span>{label}</span>
-                              <input
-                                type="checkbox"
-                                checked={selectedSites.includes(i)}
-                                onChange={() =>
-                                  action(async () => {
-                                    const next = profileSchema.parse({
-                                      ...profile,
-                                      monitoredSites: selectedSites.includes(i)
-                                        ? selectedSites.filter((id) => id !== i)
-                                        : [...selectedSites, i].sort(
-                                            (a, b) => a - b,
-                                          ),
-                                    });
-                                    setProfile(next);
-                                    await db.settings.put(next);
-                                  })
-                                }
-                                disabled={
-                                  selectedSites.length === 1 &&
-                                  selectedSites.includes(i)
-                                }
-                              />
-                            </label>
-                          ),
-                      )}
-                    </fieldset>
-                  ))}
-                </section>
-                <form
-                  className="panel profile-panel"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    action(async () => {
-                      const next = addCustomSite(
-                        profile,
-                        customAreaName,
-                        customAreaGroup,
-                      );
-                      setProfile(next);
+                <AreaSettings
+                  profile={profile}
+                  busy={busy}
+                  onSave={async (next) => {
+                    await trainingWrites.current;
+                    if (unsavedTraining.current)
+                      throw Error("Najpierw ponów zapis zmian treningu.");
+                    const previous = profile;
+                    setBusy(true);
+                    setProfile(next);
+                    try {
                       await db.settings.put(next);
-                      setCustomAreaName("");
-                      setNotice("Obszar dodany do monitorowania.");
-                    });
+                      setNotice("Ustawienia obszarów zapisane.");
+                    } catch (error) {
+                      setProfile(previous);
+                      throw error;
+                    } finally {
+                      setBusy(false);
+                    }
                   }}
-                >
-                  <h2>Dodaj własny obszar</h2>
-                  <div className="custom-area-fields">
-                    <label>
-                      Nazwa obszaru
-                      <input
-                        required
-                        maxLength={80}
-                        value={customAreaName}
-                        onChange={(event) =>
-                          setCustomAreaName(event.target.value)
-                        }
-                        placeholder="Np. lewe przedramię"
-                      />
-                    </label>
-                    <label>
-                      Część ciała
-                      <select
-                        aria-label="Część ciała"
-                        value={customAreaGroup}
-                        onChange={(event) =>
-                          setCustomAreaGroup(event.target.value as BodyGroup)
-                        }
-                      >
-                        <option value="upper">Góra ciała</option>
-                        <option value="lower">Dół ciała</option>
-                      </select>
-                    </label>
-                    <button
-                      disabled={
-                        busy ||
-                        !customAreaName.trim() ||
-                        profile.customSites.length >= 100
-                      }
-                    >
-                      Dodaj obszar
-                    </button>
-                  </div>
-                </form>
+                />
               </>
             )}
             {tab === "Dziennik" && (
@@ -701,15 +618,33 @@ function App() {
                     return;
                   updateTraining(replaceSessionExercise(active, from, to));
                 }}
-                onDiscard={() =>
-                  action(async () => {
-                    if (
-                      active &&
-                      confirm("Usunąć rozpoczęty trening i jego serie?")
+                onDiscard={async () => {
+                  if (
+                    busy ||
+                    !active ||
+                    !confirm(
+                      "Anulować trening? Rozpoczęta sesja i jej serie zostaną usunięte.",
                     )
-                      await db.sessions.delete(active.id);
-                  })
-                }
+                  )
+                    return;
+                  setBusy(true);
+                  setError("");
+                  try {
+                    await trainingWrites.current;
+                    await db.sessions.delete(active.id);
+                    unsavedTraining.current = false;
+                    setTrainingSaveFailed(false);
+                    setSummaryId(null);
+                    await refresh();
+                    setNotice("Trening anulowany.");
+                  } catch {
+                    setError(
+                      "Nie udało się anulować treningu. Spróbuj ponownie.",
+                    );
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
                 onFinish={() =>
                   action(async () => {
                     if (!active) return;
@@ -971,6 +906,11 @@ function App() {
                     <option value={0}>Cała historia</option>
                   </select>
                 </label>
+                <ProgressChart
+                  logs={filteredLogs}
+                  sessions={sessions.filter((s) => inRange(s.started))}
+                  profile={profile}
+                />
                 <PainCharts
                   logs={filteredLogs}
                   selectedSites={selectedSites}

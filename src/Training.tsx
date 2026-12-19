@@ -243,13 +243,23 @@ export function Training(p: Props) {
           </label>
         </details>
         <div className="training-dock">
-          <button
-            className="training-primary"
-            disabled={p.busy || p.saveFailed}
-            onClick={p.onFinish}
-          >
-            Zakończ trening <span aria-hidden="true">✓</span>
-          </button>
+          <div className="training-completion-actions">
+            <button
+              className="training-primary"
+              disabled={p.busy || p.saveFailed}
+              onClick={p.onFinish}
+            >
+              Zakończ trening <span aria-hidden="true">✓</span>
+            </button>
+            <button
+              type="button"
+              className="secondary cancel-training"
+              disabled={p.busy}
+              onClick={p.onDiscard}
+            >
+              Anuluj trening
+            </button>
+          </div>
           <p>Możesz zapisać również niepełny trening.</p>
         </div>
       </div>
@@ -326,7 +336,9 @@ export function Training(p: Props) {
               <small>
                 {exerciseById(entry.exerciseId).unilateral
                   ? "Na stronę · wspólny wpis L+P"
-                  : "Ciężar całkowity"}
+                  : exerciseById(entry.exerciseId).weightMode === "additional"
+                    ? "Ciężar dodatkowy"
+                    : "Ciężar całkowity"}
               </small>
             </div>
             <span className="preview-sets">

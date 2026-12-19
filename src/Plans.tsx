@@ -8,6 +8,7 @@ import {
   type PlanEntry,
   type WorkoutTemplate,
 } from "./domain";
+import { CreateExercise } from "./CreateExercise";
 import { SetNumberInput } from "./SetNumberInput";
 
 export function ExercisePicker({
@@ -20,6 +21,7 @@ export function ExercisePicker({
   label?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
   const [query, setQuery] = useState("");
   const [equipment, setEquipment] = useState("");
   const normalize = (s: string) =>
@@ -93,6 +95,25 @@ export function ExercisePicker({
             ))}
           </div>
           {!results.length && <p>Brak pasujących ćwiczeń.</p>}
+          {creating ? (
+            <CreateExercise
+              initialName={query}
+              onCancel={() => setCreating(false)}
+              onCreated={(id) => {
+                onPick(id);
+                setCreating(false);
+                setOpen(false);
+              }}
+            />
+          ) : (
+            <button
+              type="button"
+              className="create-exercise-button"
+              onClick={() => setCreating(true)}
+            >
+              ＋ Dodaj własne ćwiczenie
+            </button>
+          )}
         </section>
       )}
     </div>
@@ -178,7 +199,11 @@ export function PlanComposer({
                 </select>
               </label>
               <label>
-                Ciężar {exercise.id === "calf" ? "dodatkowy " : ""}(kg)
+                Ciężar{" "}
+                {exercise.id === "calf" || exercise.weightMode === "additional"
+                  ? "dodatkowy "
+                  : ""}
+                (kg)
                 <SetNumberInput
                   type="number"
                   min={0}

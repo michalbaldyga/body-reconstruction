@@ -1,5 +1,11 @@
 import Dexie, { type Table } from "dexie";
 import {
+  setCustomExercises,
+  customExerciseSchema,
+  exerciseCatalog,
+  type CustomExercise,
+} from "./catalog";
+import {
   type PainLog,
   type Session,
   type WorkoutTemplate,
@@ -15,6 +21,7 @@ class RehabDB extends Dexie {
   sessions!: Table<Session, string>;
   templates!: Table<WorkoutTemplate, string>;
   settings!: Table<Profile, string>;
+  customExercises!: Table<CustomExercise, string>;
   constructor() {
     super("body-reconstruction-v1");
     this.version(1).stores({ logs: "id,&date", sessions: "id,started" });
@@ -36,6 +43,7 @@ class RehabDB extends Dexie {
         await tx.table("settings").put(defaultProfile());
         await tx.table("templates").put(upperTemplate());
       });
+    this.version(4).stores({ customExercises: "id,name" });
     this.on("populate", (tx) => {
       tx.table("settings").add(defaultProfile());
       tx.table("templates").add(upperTemplate());
@@ -51,8 +59,10 @@ export async function exportBackup() {
     db.sessions,
     db.templates,
     db.settings,
+    db.customExercises,
     async () => ({
-      version: 4 as const,
+      version: 5 as const,
+      customExercises: await db.customExercises.toArray(),
       profile: profileSchema.parse(
         (await db.settings.get("profile")) ?? defaultProfile(),
       ),
@@ -71,7 +81,10 @@ export async function importBackup(raw: unknown) {
     db.sessions,
     db.templates,
     db.settings,
+    db.customExercises,
     async () => {
+      await db.customExercises.clear();
+      await db.customExercises.bulkAdd(data.customExercises ?? []);
       await db.settings.put(data.profile ?? defaultProfile());
       await db.templates.clear();
       await db.templates.bulkAdd(
@@ -83,4 +96,41 @@ export async function importBackup(raw: unknown) {
       await db.sessions.bulkAdd(data.sessions);
     },
   );
+  await refreshExerciseLibrary();
+}
+
+export async function refreshExerciseLibrary() {
+  setCustomExercises(await db.customExercises.toArray());
+}
+export async function createCustomExercise(raw: {
+  name: string;
+  equipment: string;
+  detail: string;
+  unilateral: boolean;
+  weightMode: "total" | "additional";
+}) {
+  const entry = customExerciseSchema.parse({
+    ...raw,
+    id: "custom-" + crypto.randomUUID(),
+    sites: [],
+    weight: 0,
+    reps: 8,
+    step: 0,
+  });
+  await db.transaction("rw", db.customExercises, async () => {
+    const stored = await db.customExercises.toArray();
+    const normalize = (value: string) =>
+      value.trim().replace(/\s+/g, " ").toLocaleLowerCase("pl");
+    if (
+      [...exerciseCatalog, ...stored].some(
+        (e) => normalize(e.name) === normalize(entry.name),
+      )
+    )
+      throw Error("Ćwiczenie o takiej nazwie już istnieje.");
+    if (stored.length >= 500)
+      throw Error("Osiągnięto limit 500 własnych ćwiczeń.");
+    await db.customExercises.add(entry);
+  });
+  await refreshExerciseLibrary();
+  return entry;
 }

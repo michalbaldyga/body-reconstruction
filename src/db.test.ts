@@ -9,6 +9,7 @@ import {
   backupSchema,
 } from "./domain";
 beforeEach(async () => {
+  await db.customExercises.clear();
   await db.logs.clear();
   await db.sessions.clear();
   await db.settings.put(defaultProfile());
@@ -64,7 +65,7 @@ it("eksportuje i przywraca plany razem z niezależną sesją", async () => {
   await importBackup(backup);
   expect(await db.templates.toArray()).toEqual([template]);
   expect((await db.sessions.get(session.id))?.planName).toBe("Lower A");
-  expect(backup.version).toBe(4);
+  expect(backup.version).toBe(5);
 });
 
 it("importuje kopię v1 i dodaje plan początkowy bez zmiany historii", async () => {
@@ -144,7 +145,7 @@ for (const version of [1, 2, 3]) {
     expect(restored.logs).toEqual(old.logs);
     expect(restored.sessions).toEqual(old.sessions);
     if (version >= 2) expect(restored.templates).toEqual(old.templates);
-    expect(restored.version).toBe(4);
+    expect(restored.version).toBe(5);
     expect(restored.profile.monitoredSites).toEqual(
       old.profile?.monitoredSites ?? [0, 1, 2, 3, 4, 5],
     );

@@ -42,9 +42,11 @@ test("nowe menu, limity i zakres historii, średnia, dawki i zaznacz wszystko", 
   await expect(page.locator(".history-row")).toHaveCount(10);
   await page.getByLabel("Liczba pomiarów").selectOption("0");
   await expect(page.locator(".history-row")).toHaveCount(30);
-  await expect(page.getByRole("slider").first().locator("circle")).toHaveCount(
-    30,
-  );
+  await expect(
+    page
+      .getByRole("slider", { name: "Pomiar bólu: Achilles", exact: true })
+      .locator("circle"),
+  ).toHaveCount(30);
   await expect(page.locator('line[aria-label^="Średnia:"]')).toHaveCount(3);
   await page.getByLabel("Zakres historii").selectOption("7");
   await expect(page.locator(".history-row")).toHaveCount(7);
