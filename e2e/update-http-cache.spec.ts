@@ -1,3 +1,4 @@
+import { expandTraining } from "./navigation";
 import { test, expect } from "@playwright/test";
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
@@ -59,9 +60,9 @@ test("aktualizacja omija świeży cache HTTP i zachowuje dane", async ({
     await expect
       .poll(() => page.evaluate(() => !!navigator.serviceWorker.controller))
       .toBe(true);
-    await page
-      .getByRole("button", { name: "Zatwierdź dawki i rozpocznij" })
-      .click();
+    await page.getByRole("button", { name: "Rozpocznij trening" }).click();
+    await expect(page.locator(".training-state")).toBeVisible();
+    await expandTraining(page);
     await page.getByRole("checkbox").first().check();
     await page.getByRole("button", { name: "Ustawienia", exact: true }).click();
     await expect(page).toHaveTitle("Stara wersja");

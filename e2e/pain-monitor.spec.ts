@@ -1,4 +1,4 @@
-import { navigate } from "./navigation";
+import { navigate, expandTraining } from "./navigation";
 import { test, expect } from "@playwright/test";
 import { newSession, defaultTemplate, day } from "../src/domain";
 
@@ -40,6 +40,8 @@ test("monitor trzech pomiarów i rozpoczęcie treningu po 71 godzinach", async (
   });
   await expect(page.getByRole("status")).toContainText("Kopia odtworzona");
   await page.getByRole("button", { name: "Trening", exact: true }).click();
+  await expandTraining(page);
+  await page.getByRole("button", { name: /Jak się dziś czujesz/ }).click();
   await expect(
     page.getByText("Od ostatniego treningu minęło 71 h."),
   ).toBeVisible();
@@ -59,15 +61,12 @@ test("monitor trzech pomiarów i rozpoczęcie treningu po 71 godzinach", async (
   await expect(
     page.getByText("Propozycje dla ćwiczeń z planu początkowego"),
   ).toHaveCount(0);
-  await page
-    .getByRole("button", { name: "Zatwierdź dawki i rozpocznij" })
-    .click();
-  await expect(
-    page.getByRole("heading", { name: "Twój trening trwa" }),
-  ).toBeVisible();
+  await page.getByRole("button", { name: "Rozpocznij trening" }).click();
+  await expect(page.locator(".training-state")).toBeVisible();
+  await expandTraining(page);
+  await expect(page.locator(".training-state")).toBeVisible();
   await page.reload();
   await page.getByRole("button", { name: "Trening", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: "Twój trening trwa" }),
-  ).toBeVisible();
+  await expandTraining(page);
+  await expect(page.locator(".training-state")).toBeVisible();
 });

@@ -1,4 +1,4 @@
-import { navigate } from "./navigation";
+import { navigate, expandTraining } from "./navigation";
 import { test, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -41,9 +41,8 @@ for (const version of [1, 2, 3]) {
       page.locator("details summary").filter({ hasText: "W trakcie" }),
     ).toHaveCount(1);
     await page.getByRole("button", { name: "Trening", exact: true }).click();
-    await expect(
-      page.getByRole("heading", { name: "Twój trening trwa" }),
-    ).toBeVisible();
+    await expandTraining(page);
+    await expect(page.locator(".training-state")).toBeVisible();
     if (version === 1) {
       // Stary zapis ma wykonaną wyłącznie lewą stronę pierwszej serii.
       await expect(page.getByRole("checkbox").first()).not.toBeChecked();
@@ -63,8 +62,10 @@ for (const version of [1, 2, 3]) {
         }),
       ).toBeVisible();
       await expect(
-        page.getByText("Ustawienie 3", { exact: true }),
-      ).toBeVisible();
+        page.getByLabel("Notatka do ćwiczenia: Leg press na maszynie", {
+          exact: true,
+        }),
+      ).toHaveValue("Ustawienie 3");
     }
     await navigate(page, "Dane");
     const downloading = page.waitForEvent("download");

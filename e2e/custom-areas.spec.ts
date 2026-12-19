@@ -1,4 +1,4 @@
-import { navigate } from "./navigation";
+import { navigate, expandTraining } from "./navigation";
 import { test, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -87,6 +87,8 @@ test("zwarty profil, własne obszary, pomiary i filtr góra/dół", async ({
   });
   await expect(page.getByRole("status")).toContainText("Kopia odtworzona");
   await page.getByRole("button", { name: "Trening", exact: true }).click();
+  await expandTraining(page);
+  await page.getByRole("button", { name: /Jak się dziś czujesz/ }).click();
   const monitor = page.getByRole("region", {
     name: "Monitor bólu po ostatnim treningu",
   });

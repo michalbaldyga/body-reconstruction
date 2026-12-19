@@ -1,4 +1,4 @@
-import { navigate } from "./navigation";
+import { navigate, expandTraining } from "./navigation";
 import { test, expect } from "@playwright/test";
 test("poranny wpis, wznowienie i ukończenie sesji, kopia oraz offline", async ({
   page,
@@ -8,7 +8,7 @@ test("poranny wpis, wznowienie i ukończenie sesji, kopia oraz offline", async (
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("./");
   await expect(
-    page.getByRole("heading", { name: "Następny trening" }),
+    page.getByRole("heading", { name: "Twój trening." }),
   ).toBeVisible();
   await expect
     .poll(() =>
@@ -36,18 +36,18 @@ test("poranny wpis, wznowienie i ukończenie sesji, kopia oraz offline", async (
   await navigate(page, "Historia");
   await expect(page.getByText("Achilles: 2", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "Trening", exact: true }).click();
-  await page
-    .getByRole("button", { name: "Zatwierdź dawki i rozpocznij" })
-    .click();
-  await expect(
-    page.getByRole("heading", { name: "Twój trening trwa" }),
-  ).toBeVisible();
+  await expandTraining(page);
+  await page.getByRole("button", { name: "Rozpocznij trening" }).click();
+  await expect(page.locator(".training-state")).toBeVisible();
+  await expandTraining(page);
+  await expect(page.locator(".training-state")).toBeVisible();
   await expect(page.getByRole("checkbox")).toHaveCount(12);
   await page.getByRole("checkbox").first().check();
   await expect(page.getByText(/1\/12 serii/)).toBeVisible();
   await expect(page.getByRole("checkbox").first()).toBeEnabled();
   await page.reload();
   await page.getByRole("button", { name: "Trening", exact: true }).click();
+  await expandTraining(page);
   await expect(page.getByRole("checkbox").first()).toBeChecked();
   for (const box of await page.getByRole("checkbox").all()) {
     await expect(box).toBeEnabled();
@@ -59,9 +59,12 @@ test("poranny wpis, wznowienie i ukończenie sesji, kopia oraz offline", async (
   await page
     .getByRole("button", { name: "Zakończ trening", exact: true })
     .click();
-  await expect(page.getByRole("status")).toContainText("Trening ukończony");
   await expect(
-    page.getByRole("button", { name: "Zatwierdź dawki i rozpocznij" }),
+    page.getByRole("heading", { name: "Trening zapisany." }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Gotowe", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Rozpocznij trening" }),
   ).toBeEnabled();
   await navigate(page, "Dane");
   const downloadPromise = page.waitForEvent("download");
@@ -110,7 +113,7 @@ test("poranny wpis, wznowienie i ukończenie sesji, kopia oraz offline", async (
   await context.setOffline(true);
   await page.reload();
   await expect(
-    page.getByRole("heading", { name: "Następny trening" }),
+    page.getByRole("heading", { name: "Twój trening." }),
   ).toBeVisible();
   await navigate(page, "Historia");
   await expect(page.getByText("Ukończony", { exact: false })).toBeVisible();

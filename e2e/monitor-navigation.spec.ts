@@ -1,3 +1,4 @@
+import { expandTraining } from "./navigation";
 import { readFileSync } from "node:fs";
 import { test, expect } from "@playwright/test";
 
@@ -56,14 +57,16 @@ test("nowe menu, limity i zakres historii, średnia, dawki i zaznacz wszystko", 
     page.getByRole("button", { name: "Zapisz pomiar", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Trening", exact: true }).click();
-  await page
-    .getByRole("button", { name: "Zatwierdź dawki i rozpocznij" })
-    .click();
+  await expandTraining(page);
+  await page.getByRole("button", { name: "Rozpocznij trening" }).click();
+  await expect(page.locator(".training-state")).toBeVisible();
+  await expandTraining(page);
   const weight = page.getByLabel("Wspięcia na palce seria 1 ciężar", {
     exact: true,
   });
   await weight.fill("17");
   await weight.blur();
+  await page.locator(".session-menu > summary").click();
   await page
     .getByRole("button", { name: "Zaznacz wszystko", exact: true })
     .click();
@@ -73,9 +76,9 @@ test("nowe menu, limity i zakres historii, średnia, dawki i zaznacz wszystko", 
     .getByRole("button", { name: "Zakończ trening", exact: true })
     .click();
   await page.reload();
-  await page
-    .getByRole("button", { name: "Zatwierdź dawki i rozpocznij" })
-    .click();
+  await page.getByRole("button", { name: "Rozpocznij trening" }).click();
+  await expect(page.locator(".training-state")).toBeVisible();
+  await expandTraining(page);
   await expect(weight).toHaveValue("17");
   await page.getByRole("button", { name: "Zegar HSR", exact: true }).click();
   await page.getByLabel("Tryb ćwiczenia").selectOption("one");
@@ -122,13 +125,11 @@ test("limity treningów działają po filtrowaniu dat i ćwiczenia", async ({
   await page.goto("./");
   await page.getByRole("button", { name: "Ustawienia", exact: true }).click();
   page.once("dialog", (d) => d.accept());
-  await page
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "sessions.json",
-      mimeType: "application/json",
-      buffer: Buffer.from(JSON.stringify(backup)),
-    });
+  await page.locator("input[type=file]").setInputFiles({
+    name: "sessions.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(backup)),
+  });
   await expect(page.getByRole("status")).toContainText("Kopia odtworzona");
   await page.getByRole("button", { name: "Monitor", exact: true }).click();
   await expect(page.locator("details")).toHaveCount(10);

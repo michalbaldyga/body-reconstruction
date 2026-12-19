@@ -1,4 +1,4 @@
-import { navigate } from "./navigation";
+import { navigate, expandTraining } from "./navigation";
 import { test, expect } from "@playwright/test";
 import { exercises, newSession } from "../src/domain";
 
@@ -77,13 +77,15 @@ test("Lower A/B, filtrowanie bazy, kopia sesji, zamiana i pełna kopia danych", 
   ).toBeVisible();
   await page.reload();
   await page.getByRole("button", { name: "Trening", exact: true }).click();
-  page.once("dialog", (dialog) => dialog.accept());
+  await expandTraining(page);
   await page.getByLabel("Szablon treningu").selectOption({ label: "Lower A" });
-  await page
-    .getByRole("button", { name: "Zatwierdź dawki i rozpocznij" })
-    .click();
+  await page.getByRole("button", { name: "Rozpocznij trening" }).click();
+  await expect(page.locator(".training-state")).toBeVisible();
+  await expandTraining(page);
   await expect(page.getByRole("checkbox")).toHaveCount(6);
-  await expect(page.getByText("Guma lekka", { exact: true })).toBeVisible();
+  await expect(
+    page.getByLabel("Notatka do ćwiczenia: Clamshells z gumą", { exact: true }),
+  ).toHaveValue("Guma lekka");
   // Edycja szablonu nie zmienia rozpoczętej sesji.
   await navigate(page, "Plany");
   await page
@@ -99,7 +101,15 @@ test("Lower A/B, filtrowanie bazy, kopia sesji, zamiana i pełna kopia danych", 
   await page.getByRole("button", { name: "Zapisz plan", exact: true }).click();
   await expect(page.getByRole("status")).toHaveText("Plan zapisany.");
   await page.getByRole("button", { name: "Trening", exact: true }).click();
+  await expandTraining(page);
   await expect(page.getByRole("checkbox")).toHaveCount(6);
+  await page
+    .getByRole("region", {
+      name: "Ćwiczenie: Leg press na maszynie",
+      exact: true,
+    })
+    .locator(".exercise-options > summary")
+    .click();
   await page
     .getByRole("button", { name: "Zamień: Leg press na maszynie", exact: true })
     .click();
@@ -125,7 +135,9 @@ test("Lower A/B, filtrowanie bazy, kopia sesji, zamiana i pełna kopia danych", 
   await page
     .getByRole("button", { name: "Zakończ trening", exact: true })
     .click();
-  await expect(page.getByRole("status")).toContainText("Trening ukończony");
+  await expect(
+    page.getByRole("heading", { name: "Trening zapisany." }),
+  ).toBeVisible();
   await navigate(page, "Plany");
   // Zamiana ćwiczenia dotyczyła sesji, szablon nadal ma leg press.
   const a = page.getByRole("article").filter({
@@ -229,6 +241,7 @@ test("aktualizacja istniejącej bazy v1 zachowuje trening i dodaje szablon", asy
   }, legacy);
   await page.goto("./");
   await page.getByRole("button", { name: "Trening", exact: true }).click();
+  await expandTraining(page);
   await expect(page.getByRole("checkbox")).toHaveCount(12);
   await navigate(page, "Plany");
   await expect(

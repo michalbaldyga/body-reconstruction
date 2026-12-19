@@ -1,4 +1,4 @@
-import { navigate } from "./navigation";
+import { navigate, expandTraining } from "./navigation";
 import { test, expect } from "@playwright/test";
 
 test("profil zachowuje pomiary po odznaczeniu okolicy i uruchamia plan góry", async ({
@@ -52,14 +52,12 @@ test("profil zachowuje pomiary po odznaczeniu okolicy i uruchamia plan góry", a
     }),
   ).toHaveAttribute("aria-valuetext", /7\/10/);
   await page.getByRole("button", { name: "Trening", exact: true }).click();
-  page.once("dialog", (d) => d.accept());
+  await expandTraining(page);
   await page.getByLabel("Szablon treningu").selectOption("upper-plan");
-  await page
-    .getByRole("button", { name: "Zatwierdź dawki i rozpocznij" })
-    .click();
-  await expect(
-    page.getByRole("heading", { name: "Twój trening trwa" }),
-  ).toBeVisible();
+  await page.getByRole("button", { name: "Rozpocznij trening" }).click();
+  await expect(page.locator(".training-state")).toBeVisible();
+  await expandTraining(page);
+  await expect(page.locator(".training-state")).toBeVisible();
   await expect(page.getByRole("checkbox")).toHaveCount(14);
   await expect(
     page.getByRole("heading", { name: /Triceps Pushdown/ }),

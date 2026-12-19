@@ -17,3 +17,12 @@ export async function navigate(page: Page, view: string) {
       })
       .click();
 }
+
+export async function expandTraining(page: Page) {
+  await page.locator(".training-view").waitFor({ state: "visible" });
+  const button = page.getByRole("button", {
+    name: "Rozwiń wszystkie",
+    exact: true,
+  });
+  if (await button.isVisible()) await button.click();
+}

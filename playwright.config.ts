@@ -1,4 +1,4 @@
-﻿import { defineConfig, devices } from "@playwright/test";
+import { defineConfig, devices } from "@playwright/test";
 export default defineConfig({
   testDir: "./e2e",
   timeout: 45000,
@@ -6,6 +6,9 @@ export default defineConfig({
     baseURL: "http://localhost:4176" + (process.env.VITE_BASE_PATH || "/"),
     ...devices["iPhone 13"],
     browserName: "chromium",
+    launchOptions: {
+      executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,
+    },
     timezoneId: "Europe/Warsaw",
     screenshot: "only-on-failure",
   },

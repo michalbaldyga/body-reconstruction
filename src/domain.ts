@@ -232,8 +232,11 @@ export const sessionSchema = z
       keys.some((key) => !expected.includes(key))
     )
       ctx.addIssue({ code: "custom", message: "Nieprawidłowy zestaw serii" });
-    if (s.ended && s.sets.some((x) => !x.done || x.reps < 1))
-      ctx.addIssue({ code: "custom", message: "Niekompletny trening" });
+    if (s.ended && s.sets.some((x) => x.done && x.reps < 1))
+      ctx.addIssue({
+        code: "custom",
+        message: "Wykonana seria wymaga powtórzeń",
+      });
     if (s.ended && s.ended < s.started)
       ctx.addIssue({
         code: "custom",
@@ -259,12 +262,15 @@ export function updatePairedSet(
     ),
   };
 }
-export function completedGroups(session: Session) {
+export function completedSets(session: Session) {
   return visibleSets(session).filter((row) =>
     session.sets
       .filter((s) => s.exerciseId === row.exerciseId && s.index === row.index)
       .every((s) => s.done),
-  ).length;
+  );
+}
+export function completedGroups(session: Session) {
+  return completedSets(session).length;
 }
 export function validateHistoricalSession(
   raw: unknown,
@@ -408,7 +414,11 @@ export function newSession(
   };
 }
 export function sessionExercises(session: Session) {
-  return [...new Set(session.sets.map((s) => s.exerciseId))].map(exerciseById);
+  return (
+    session.plan?.map((e) => e.exerciseId) ?? [
+      ...new Set(session.sets.map((s) => s.exerciseId)),
+    ]
+  ).map(exerciseById);
 }
 export function sessionPlan(session: Session): PlanEntry[] {
   return (
@@ -489,17 +499,20 @@ export function withPreviousDoses(
     ...structuredClone(template),
     entries: template.entries.map((entry) => {
       const previous = completed.find((s) =>
-        s.sets.some((row) => row.exerciseId === entry.exerciseId),
+        completedSets(s).some((row) => row.exerciseId === entry.exerciseId),
       );
       if (!previous) return { ...entry };
       const rows = visibleSets(previous).filter(
         (row) => row.exerciseId === entry.exerciseId,
       );
+      const dose = completedSets(previous).find(
+        (row) => row.exerciseId === entry.exerciseId,
+      )!;
       return {
         ...entry,
         sets: rows.length,
-        weight: rows[0].weight,
-        reps: rows[0].reps,
+        weight: dose.weight,
+        reps: dose.reps,
       };
     }),
   };

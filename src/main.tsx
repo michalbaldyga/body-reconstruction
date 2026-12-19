@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { db, exportBackup, importBackup } from "./db";
 import {
@@ -29,8 +29,12 @@ import {
   type Session,
 } from "./domain";
 import "./style.css";
+import "./training.css";
 import { SessionFields } from "./SessionFields";
-import { Plans, PlanComposer } from "./Plans";
+import { Training } from "./Training";
+import { NavIcon } from "./NavIcon";
+import { finishSession } from "./training";
+import { Plans } from "./Plans";
 import { PainCharts } from "./PainCharts";
 import { AppUpdater } from "./AppUpdater";
 import { IntervalTimer } from "./IntervalTimer";
@@ -42,7 +46,13 @@ import {
 } from "./domain";
 const localDateTime = (iso: string) => {
   const d = new Date(iso);
-  return day(d) + "T" + d.toTimeString().slice(0, 5);
+  return (
+    day(d) +
+    "T" +
+    d.toTimeString().slice(0, 8) +
+    "." +
+    String(d.getMilliseconds()).padStart(3, "0")
+  );
 };
 if (import.meta.env.PROD && "serviceWorker" in navigator)
   navigator.serviceWorker
@@ -61,6 +71,22 @@ function App() {
     [ready, setReady] = useState(false),
     [notice, setNotice] = useState(""),
     [busy, setBusy] = useState(false);
+  const trainingWrites = useRef<Promise<void>>(Promise.resolve());
+  const pendingWrites = useRef(0);
+  const unsavedTraining = useRef(false);
+  const [trainingSaving, setTrainingSaving] = useState(false);
+  const [trainingSaveFailed, setTrainingSaveFailed] = useState(false);
+  const [summaryId, setSummaryId] = useState<string | null>(null);
+  useEffect(() => {
+    const protect = (event: BeforeUnloadEvent) => {
+      if (pendingWrites.current || unsavedTraining.current) {
+        event.preventDefault();
+        event.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", protect);
+    return () => window.removeEventListener("beforeunload", protect);
+  }, []);
   const [date, setDate] = useState(day(new Date())),
     [time, setTime] = useState("08:00"),
     [pain, setPain] = useState<Record<number, string>>({}),
@@ -100,6 +126,7 @@ function App() {
     setPlanDirty(false);
     if (editing && !confirm("Odrzucić niezapisane zmiany treningu?")) return;
     setEditing(null);
+    setSummaryId(null);
     if (next === "Dziennik") editDate(date);
     setTab(next);
     setNotice("");
@@ -207,11 +234,14 @@ function App() {
     setError("");
     setNotice("");
     try {
+      await trainingWrites.current;
+      if (unsavedTraining.current)
+        throw Error("Najpierw ponów zapis zmian treningu.");
       await fn();
       await refresh();
     } catch (e) {
       try {
-        await refresh();
+        if (!unsavedTraining.current) await refresh();
       } catch {
         /* Zachowaj pierwotny błąd zapisu. */
       }
@@ -277,21 +307,42 @@ function App() {
       setNotice("Pomiar zapisany na tym urządzeniu.");
     });
   }
-  async function begin() {
+  async function begin(selectedWorkout: WorkoutTemplate) {
     await action(async () => {
-      const selected = templateSchema.parse(workout);
+      const selected = templateSchema.parse(selectedWorkout);
       await db.sessions.add(
         sessionSchema.parse(newSession({}, new Date().toISOString(), selected)),
       );
+      setSummaryId(null);
     });
   }
-  async function updateTraining(next: Session) {
-    await action(async () => {
-      const validated = sessionSchema.parse(next);
-      setSessions((stored) =>
-        stored.map((row) => (row.id === validated.id ? validated : row)),
-      );
-      await db.sessions.put(validated);
+  function updateTraining(next: Session) {
+    let validated: Session;
+    try {
+      validated = sessionSchema.parse(next);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Nieprawidłowa seria.");
+      return;
+    }
+    // Never disable or remount the field on a keystroke. Serialize snapshots so
+    // a slow write cannot overwrite a more recent digit or structural edit.
+    setSessions((stored) =>
+      stored.map((row) => (row.id === validated.id ? validated : row)),
+    );
+    pendingWrites.current += 1;
+    setTrainingSaving(true);
+    trainingWrites.current = trainingWrites.current.then(async () => {
+      try {
+        await db.sessions.put(validated);
+        unsavedTraining.current = false;
+        setTrainingSaveFailed(false);
+      } catch {
+        unsavedTraining.current = true;
+        setTrainingSaveFailed(true);
+      } finally {
+        pendingWrites.current -= 1;
+        setTrainingSaving(pendingWrites.current > 0);
+      }
     });
   }
   async function download() {
@@ -329,7 +380,7 @@ function App() {
     });
   }
   return (
-    <div className="shell">
+    <div className={"shell " + (tab === "Trening" ? "training-shell" : "")}>
       <aside>
         <a className="brand" href="#" onClick={(e) => e.preventDefault()}>
           <span className="brand-icon">↗</span> Body
@@ -357,7 +408,9 @@ function App() {
               }
               onClick={() => navigate(t === "Monitor" ? "Historia" : t)}
             >
-              <span>{["↗", "◷", "◴", "◎"][i]}</span>
+              <span>
+                <NavIcon name={i} />
+              </span>
               {t}
             </button>
           ))}
@@ -408,19 +461,6 @@ function App() {
                   ))}
                 </div>
               </>
-            )}
-            {["Trening", "Plany"].includes(tab) && (
-              <div className="actions subnav" aria-label="Widoki treningu">
-                {["Trening", "Plany"].map((view) => (
-                  <button
-                    key={view}
-                    className={tab === view ? "" : "secondary"}
-                    onClick={() => navigate(view)}
-                  >
-                    {view === "Trening" ? "Bieżący trening" : view}
-                  </button>
-                ))}
-              </div>
             )}
             {tab === "Ustawienia" && (
               <>
@@ -629,108 +669,76 @@ function App() {
               </>
             )}
             {tab === "Trening" && (
-              <>
-                <h1>{active ? "Twój trening trwa" : "Następny trening"}</h1>
-                <p className="intro">
-                  {active
-                    ? "Każda zmiana jest zapisywana na urządzeniu. Możesz zamknąć aplikację i wrócić."
-                    : "Sprawdź monitor bólu i ustaw dawki. Jeden wpis serii dotyczy obu stron."}
-                </p>
-                {active ? (
+              <Training
+                session={active}
+                summary={sessions.find((s) => s.id === summaryId) ?? null}
+                templates={templates}
+                workout={workout}
+                history={sessions}
+                busy={busy}
+                saving={trainingSaving}
+                saveFailed={trainingSaveFailed}
+                onWorkout={setWorkout}
+                onBegin={begin}
+                onChange={updateTraining}
+                onRetry={() => {
+                  if (active) updateTraining(active);
+                }}
+                onPlans={() => navigate("Plany")}
+                onDiary={() => navigate("Dziennik")}
+                onEdit={openSessionEditor}
+                onDone={() => setSummaryId(null)}
+                onReplace={(from, to) => {
+                  if (!active) return;
+                  if (
+                    active.sets.some(
+                      (row) => row.exerciseId === from && row.done,
+                    ) &&
+                    !confirm(
+                      "Zamiana usunie wykonane serie tego ćwiczenia z bieżącego treningu. Kontynuować?",
+                    )
+                  )
+                    return;
+                  updateTraining(replaceSessionExercise(active, from, to));
+                }}
+                onDiscard={() =>
+                  action(async () => {
+                    if (
+                      active &&
+                      confirm("Usunąć rozpoczęty trening i jego serie?")
+                    )
+                      await db.sessions.delete(active.id);
+                  })
+                }
+                onFinish={() =>
+                  action(async () => {
+                    if (!active) return;
+                    if (
+                      completedGroups(active) < visibleSets(active).length &&
+                      !confirm(
+                        "Zapisać niepełny trening? Niewykonane serie pozostaną oznaczone jako pominięte.",
+                      )
+                    )
+                      return;
+                    const saved = finishSession(active);
+                    await db.sessions.put(saved);
+                    setWorkout(
+                      withPreviousDoses(workout, [
+                        ...sessions.filter((s) => s.id !== active.id),
+                        saved,
+                      ]),
+                    );
+                    setSummaryId(saved.id);
+                    window.scrollTo({ top: 0 });
+                  })
+                }
+                monitor={
                   <>
-                    <p className="badge">
-                      {active.planName ?? "Plan początkowy"} · Rozpoczęto{" "}
-                      {new Date(active.started).toLocaleString("pl-PL")} ·{" "}
-                      {completedGroups(active)}/{visibleSets(active).length}{" "}
-                      serii
-                    </p>
-                    <div className="actions">
-                      <button
-                        disabled={busy || active.sets.every((row) => row.done)}
-                        onClick={() =>
-                          updateTraining({
-                            ...active,
-                            sets: active.sets.map((row) => ({
-                              ...row,
-                              done: true,
-                            })),
-                          })
-                        }
-                      >
-                        Zaznacz wszystko
-                      </button>
-                    </div>
-                    <SessionFields
-                      session={active}
-                      disabled={busy}
-                      onChange={updateTraining}
-                      onReplace={(from, to) =>
-                        action(async () => {
-                          if (
-                            active.sets.some(
-                              (row) => row.exerciseId === from && row.done,
-                            ) &&
-                            !confirm(
-                              "Zamiana usunie wykonane serie tego ćwiczenia z bieżącego treningu. Kontynuować?",
-                            )
-                          )
-                            return;
-                          await db.sessions.put(
-                            replaceSessionExercise(active, from, to),
-                          );
-                        })
-                      }
-                    />
-                    <div className="actions">
-                      <button
-                        disabled={
-                          busy || active.sets.some((x) => !x.done || x.reps < 1)
-                        }
-                        onClick={() =>
-                          action(async () => {
-                            await db.sessions.put(
-                              sessionSchema.parse({
-                                ...active,
-                                ended: new Date().toISOString(),
-                              }),
-                            );
-                            setWorkout(
-                              withPreviousDoses(workout, [
-                                ...sessions.filter((s) => s.id !== active.id),
-                                { ...active, ended: new Date().toISOString() },
-                              ]),
-                            );
-                            setNotice(
-                              "Trening ukończony. Zapisz reakcję następnego ranka.",
-                            );
-                          })
-                        }
-                      >
-                        Zakończ trening
-                      </button>
-                      <button
-                        className="secondary"
-                        disabled={busy}
-                        onClick={() =>
-                          action(async () => {
-                            if (
-                              confirm("Usunąć rozpoczęty trening i jego serie?")
-                            )
-                              await db.sessions.delete(active.id);
-                          })
-                        }
-                      >
-                        Odrzuć trening
-                      </button>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div className="notice">
+                    <p className="training-last-gap">
                       {last
                         ? `Od ostatniego treningu minęło ${Math.floor(hours)} h.`
                         : "Brak poprzednich treningów."}
-                    </div>
+                    </p>
                     <section
                       className="panel"
                       aria-label="Monitor bólu po ostatnim treningu"
@@ -828,65 +836,15 @@ function App() {
                         pozostawić obciążenie.
                       </p>
                     </section>
-                    <section className="panel">
-                      <label>
-                        Szablon treningu
-                        <select
-                          value={
-                            templates.some((t) => t.id === workout.id)
-                              ? workout.id
-                              : ""
-                          }
-                          onChange={(event) => {
-                            const template = templates.find(
-                              (t) => t.id === event.target.value,
-                            );
-                            if (
-                              template &&
-                              confirm(
-                                "Wczytać szablon? Bieżące przygotowanie treningu zostanie zastąpione.",
-                              )
-                            )
-                              setWorkout(withPreviousDoses(template, sessions));
-                          }}
-                        >
-                          <option value="" disabled>
-                            Własny trening
-                          </option>
-                          {templates.map((t) => (
-                            <option key={t.id} value={t.id}>
-                              {t.name}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <p>
-                        Zmiany poniżej dotyczą tylko tego treningu. Szablony
-                        edytujesz w sekcji Plany powyżej. Dawki pochodzą z
-                        ostatniego ukończonego treningu danego ćwiczenia. Po
-                        zamianie ćwiczenia ustaw ciężar i powtórzenia od nowa.
-                      </p>
-                    </section>
-                    <PlanComposer
-                      entries={workout.entries}
-                      onChange={(entries) =>
-                        setWorkout({ ...workout, entries })
-                      }
-                    />
                     <button
-                      disabled={busy || !workout.entries.length}
-                      onClick={begin}
+                      className="text-button"
+                      onClick={() => navigate("Dziennik")}
                     >
-                      Zatwierdź dawki i rozpocznij
+                      Dodaj pomiar w Dzienniku →
                     </button>
-                    <p className="footnote">
-                      MVP nie rozpoznaje urazów. Nagły silny ból lub utrata
-                      funkcji wymagają oceny medycznej; nie czekaj na kolejny
-                      wpis.
-                    </p>
                   </>
-                )}
-              </>
+                }
+              />
             )}
             {tab === "Kalendarz" && (
               <Calendar
@@ -919,6 +877,7 @@ function App() {
                         Początek treningu
                         <input
                           type="datetime-local"
+                          step="0.001"
                           required
                           value={editStart}
                           onChange={(e) => setEditStart(e.target.value)}
@@ -928,6 +887,7 @@ function App() {
                         Koniec treningu
                         <input
                           type="datetime-local"
+                          step="0.001"
                           required
                           value={editEnd}
                           onChange={(e) => setEditEnd(e.target.value)}
@@ -1276,7 +1236,10 @@ function App() {
                     Sprawdź dostępność nowej wersji i odśwież aplikację.
                     Zapisane treningi i plany pozostaną na urządzeniu.
                   </p>
-                  <AppUpdater disabled={busy} hasUnsavedChanges={false} />
+                  <AppUpdater
+                    disabled={busy || trainingSaving || trainingSaveFailed}
+                    hasUnsavedChanges={trainingSaving || trainingSaveFailed}
+                  />
                 </section>
               </>
             )}

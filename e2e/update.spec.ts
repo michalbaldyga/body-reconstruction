@@ -1,4 +1,4 @@
-import { navigate } from "./navigation";
+import { navigate, expandTraining } from "./navigation";
 import { test, expect } from "@playwright/test";
 import { readFileSync, writeFileSync } from "node:fs";
 
@@ -17,9 +17,10 @@ test("aktualizacja w otwartej aplikacji zachowuje zapisany trening i działa pon
       .poll(() => page.evaluate(() => !!navigator.serviceWorker.controller))
       .toBe(true);
     await page.getByRole("button", { name: "Trening", exact: true }).click();
-    await page
-      .getByRole("button", { name: "Zatwierdź dawki i rozpocznij" })
-      .click();
+    await expandTraining(page);
+    await page.getByRole("button", { name: "Rozpocznij trening" }).click();
+    await expect(page.locator(".training-state")).toBeVisible();
+    await expandTraining(page);
     const first = page.getByRole("checkbox").first();
     await first.check();
     await expect(first).toBeEnabled();
@@ -50,6 +51,7 @@ test("aktualizacja w otwartej aplikacji zachowuje zapisany trening i działa pon
       .click();
     await expect(page).toHaveTitle(marker);
     await page.getByRole("button", { name: "Trening", exact: true }).click();
+    await expandTraining(page);
     await expect(first).toBeChecked();
     await expect(page.getByRole("checkbox")).toHaveCount(12);
     await navigate(page, "Plany");
@@ -61,6 +63,7 @@ test("aktualizacja w otwartej aplikacji zachowuje zapisany trening i działa pon
     await page.reload();
     await expect(page).toHaveTitle(marker);
     await page.getByRole("button", { name: "Trening", exact: true }).click();
+    await expandTraining(page);
     await expect(first).toBeChecked();
   } finally {
     writeFileSync(htmlPath, html);
@@ -84,6 +87,7 @@ test("przycisk jest zawsze w Danych i nie występuje w innych zakładkach", asyn
     "Aktualizacja aplikacji",
   );
   await page.getByRole("button", { name: "Trening", exact: true }).click();
+  await expandTraining(page);
   await expect(button).toHaveCount(0);
   await navigate(page, "Plany");
   await expect(button).toHaveCount(0);

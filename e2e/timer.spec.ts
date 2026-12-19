@@ -1,3 +1,4 @@
+import { expandTraining } from "./navigation";
 import { test, expect } from "@playwright/test";
 test("timer settings, exact phases, pause, navigation and completion", async ({
   page,
@@ -37,6 +38,7 @@ test("timer settings, exact phases, pause, navigation and completion", async ({
     page.getByRole("heading", { name: "Ruch 2", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Trening", exact: true }).click();
+  await expandTraining(page);
   await page.clock.runFor(4000);
   await page.getByRole("button", { name: "Zegar HSR", exact: true }).click();
   await expect(
