@@ -26,8 +26,8 @@ test("poranny wpis, wznowienie i ukończenie sesji, kopia oraz offline", async (
       timeZone: "Europe/Warsaw",
     }),
   );
-  for (const select of await page.locator(".pain-row select").all())
-    await select.selectOption("2");
+  for (const scale of await page.locator(".pain-scale").all())
+    await scale.getByRole("button", { name: /: 2\/10$/ }).click();
   await page
     .getByRole("button", { name: "Zapisz pomiar", exact: true })
     .click();

@@ -7,11 +7,11 @@ test("profil zachowuje pomiary po odznaczeniu okolicy i uruchamia plan góry", a
   await page.goto("./");
   await navigate(page, "Dziennik");
   await page.getByLabel("Godzina pomiaru").fill("00:00");
-  for (const select of await page.locator(".pain-row select").all())
-    await select.selectOption("2");
+  for (const scale of await page.locator(".pain-scale").all())
+    await scale.getByRole("button", { name: /: 2\/10$/ }).click();
   await page
-    .getByRole("combobox", { name: "Czworoboczny", exact: true })
-    .selectOption("7");
+    .getByRole("button", { name: "Czworoboczny: 7/10", exact: true })
+    .click();
   await page
     .getByRole("button", { name: "Zapisz pomiar", exact: true })
     .click();
@@ -25,10 +25,10 @@ test("profil zachowuje pomiary po odznaczeniu okolicy i uruchamia plan góry", a
   await expect(trapezius).toBeEnabled();
   await page.reload();
   await navigate(page, "Dziennik");
-  await expect(page.locator(".pain-row select")).toHaveCount(5);
+  await expect(page.locator(".pain-scale")).toHaveCount(5);
   await page
-    .getByRole("combobox", { name: "Achilles", exact: true })
-    .selectOption("0");
+    .getByRole("button", { name: "Achilles: 0/10", exact: true })
+    .click();
   page.once("dialog", (d) => d.accept());
   await page
     .getByRole("button", { name: "Zapisz pomiar", exact: true })
@@ -39,12 +39,12 @@ test("profil zachowuje pomiary po odznaczeniu okolicy i uruchamia plan góry", a
   await expect(trapezius).toBeEnabled();
   await navigate(page, "Dziennik");
   await expect(
-    page.getByRole("combobox", { name: "Czworoboczny", exact: true }),
-  ).toHaveValue("7");
+    page.getByRole("button", { name: "Czworoboczny: 7/10", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
   await expect(
-    page.getByRole("combobox", { name: "Achilles", exact: true }),
-  ).toHaveValue("0");
-  await navigate(page, "Historia");
+    page.getByRole("button", { name: "Achilles: 0/10", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await navigate(page, "Ból");
   await expect(
     page.getByRole("slider", {
       name: "Pomiar bólu: Czworoboczny",

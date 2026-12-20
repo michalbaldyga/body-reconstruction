@@ -44,16 +44,16 @@ test("zwarty profil, własne obszary, pomiary i filtr góra/dół", async ({
   await page.reload();
   await navigate(page, "Dziennik");
   await page.getByLabel("Godzina pomiaru").fill("00:00");
-  for (const select of await page.locator(".pain-row select").all())
-    await select.selectOption("2");
+  for (const scale of await page.locator(".pain-scale").all())
+    await scale.getByRole("button", { name: /: 2\/10$/ }).click();
   await page
-    .getByRole("combobox", { name: "Lewe przedramię", exact: true })
-    .selectOption("6");
+    .getByRole("button", { name: "Lewe przedramię: 6/10", exact: true })
+    .click();
   await page
     .getByRole("button", { name: "Zapisz pomiar", exact: true })
     .click();
   await expect(page.getByRole("status")).toContainText("Pomiar zapisany");
-  await navigate(page, "Historia");
+  await navigate(page, "Ból");
   await expect(
     page.getByRole("slider", {
       name: "Pomiar bólu: Lewe przedramię",
@@ -69,7 +69,7 @@ test("zwarty profil, własne obszary, pomiary i filtr góra/dół", async ({
   const data = JSON.parse(
     await readFile((await (await downloading).path())!, "utf8"),
   );
-  expect(data.version).toBe(5);
+  expect(data.version).toBe(6);
   expect(data.profile.customSites).toHaveLength(2);
   const legacy = JSON.parse(
     await readFile(resolve("e2e/fixtures/backup-v2.json"), "utf8"),

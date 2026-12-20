@@ -11,6 +11,7 @@ import {
   type SetLog,
 } from "./domain";
 import {
+  copySetForward,
   addSessionSet,
   removeSessionSet,
   removeSessionExercise,
@@ -45,9 +46,28 @@ export function SessionFields({
         ]
       : exercises.map((e) => e.id),
   );
+  const [sourceRows, setSourceRows] = useState<Record<string, number>>({});
   const allOpen = exercises.every((e) => expanded.includes(e.id));
   return (
-    <div className="session-fields">
+    <div
+      className="session-fields"
+      onKeyDown={(event) => {
+        if (
+          event.key !== "Enter" ||
+          event.nativeEvent.isComposing ||
+          !(event.target instanceof HTMLInputElement) ||
+          event.target.getAttribute("role") !== "spinbutton"
+        )
+          return;
+        event.preventDefault();
+        const inputs = Array.from(
+          event.currentTarget.querySelectorAll<HTMLInputElement>(
+            'input[role="spinbutton"]',
+          ),
+        ).filter((input) => !input.disabled && input.getClientRects().length);
+        inputs[inputs.indexOf(event.target) + 1]?.focus();
+      }}
+    >
       <div className="session-tools">
         {onPlans && (
           <button
@@ -77,6 +97,14 @@ export function SessionFields({
             .filter((s) => s.exerciseId === e.id && s.index === row.index)
             .every((s) => s.done),
         ).length;
+        const sourceIndex = Math.min(sourceRows[e.id] ?? 0, rows.length - 1);
+        const canCopy = rows.some(
+          (row) =>
+            row.index > sourceIndex &&
+            !session.sets.some(
+              (s) => s.exerciseId === e.id && s.index === row.index && s.done,
+            ),
+        );
         const open = expanded.includes(e.id);
         const previous = previousExercise(history, session, e.id);
         const previousRows = previous
@@ -205,6 +233,13 @@ export function SessionFields({
                           <SetNumberInput
                             aria-label={`${e.name} seria ${row.index + 1} ciężar`}
                             type="number"
+                            enterKeyHint="next"
+                            onFocus={() =>
+                              setSourceRows((old) => ({
+                                ...old,
+                                [e.id]: row.index,
+                              }))
+                            }
                             min="0"
                             max="500"
                             step="0.5"
@@ -217,6 +252,13 @@ export function SessionFields({
                           <SetNumberInput
                             aria-label={`${e.name} seria ${row.index + 1} powtórzenia`}
                             type="number"
+                            enterKeyHint="next"
+                            onFocus={() =>
+                              setSourceRows((old) => ({
+                                ...old,
+                                [e.id]: row.index,
+                              }))
+                            }
                             min="0"
                             max="50"
                             value={row.reps}
@@ -242,6 +284,24 @@ export function SessionFields({
                   })}
                 </tbody>
               </table>
+              {rows.length > 1 && (
+                <div className="copy-series">
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={disabled || !canCopy}
+                    onClick={() =>
+                      onChange(copySetForward(session, e.id, sourceIndex))
+                    }
+                  >
+                    Zastosuj serię {sourceIndex + 1} do kolejnych
+                  </button>
+                  <small>
+                    Ciężar i powtórzenia · tylko niewykonane serie. Wybierz
+                    serię, dotykając jej pola.
+                  </small>
+                </div>
+              )}
               <div className="exercise-bottom">
                 <button
                   type="button"

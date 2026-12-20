@@ -10,6 +10,7 @@ test("nowe menu, limity i zakres historii, średnia, dawki i zaznacz wszystko", 
   await page.goto("./");
   await expect(page.locator("aside nav button")).toHaveCount(4);
   await page.getByRole("button", { name: "Ustawienia", exact: true }).click();
+  await page.getByRole("button", { name: "Dane", exact: true }).click();
   const logs = Array.from({ length: 40 }, (_, i) => {
     const d = new Date();
     d.setDate(d.getDate() - i);
@@ -39,15 +40,18 @@ test("nowe menu, limity i zakres historii, średnia, dawki i zaznacz wszystko", 
   });
   await expect(page.getByRole("status")).toContainText("Kopia odtworzona");
   await page.getByRole("button", { name: "Monitor", exact: true }).click();
+  await page.getByRole("button", { name: "Historia", exact: true }).click();
   await expect(page.locator(".history-row")).toHaveCount(10);
   await page.getByLabel("Liczba pomiarów").selectOption("0");
   await expect(page.locator(".history-row")).toHaveCount(30);
+  await page.getByRole("button", { name: "Ból", exact: true }).click();
   await expect(
     page
       .getByRole("slider", { name: "Pomiar bólu: Achilles", exact: true })
       .locator("circle"),
   ).toHaveCount(30);
   await expect(page.locator('line[aria-label^="Średnia:"]')).toHaveCount(3);
+  await page.getByRole("button", { name: "Historia", exact: true }).click();
   await page.getByLabel("Zakres historii").selectOption("7");
   await expect(page.locator(".history-row")).toHaveCount(7);
   await page.getByLabel("Zakres historii").selectOption("0");
@@ -126,6 +130,7 @@ test("limity treningów działają po filtrowaniu dat i ćwiczenia", async ({
   });
   await page.goto("./");
   await page.getByRole("button", { name: "Ustawienia", exact: true }).click();
+  await page.getByRole("button", { name: "Dane", exact: true }).click();
   page.once("dialog", (d) => d.accept());
   await page.locator("input[type=file]").setInputFiles({
     name: "sessions.json",
@@ -134,6 +139,7 @@ test("limity treningów działają po filtrowaniu dat i ćwiczenia", async ({
   });
   await expect(page.getByRole("status")).toContainText("Kopia odtworzona");
   await page.getByRole("button", { name: "Monitor", exact: true }).click();
+  await page.getByRole("button", { name: "Historia", exact: true }).click();
   await expect(page.locator("details")).toHaveCount(10);
   await page.getByLabel("Liczba treningów").selectOption("25");
   await expect(page.locator("details")).toHaveCount(25);

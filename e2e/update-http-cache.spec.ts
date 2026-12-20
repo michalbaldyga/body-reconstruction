@@ -65,6 +65,7 @@ test("aktualizacja omija świeży cache HTTP i zachowuje dane", async ({
     await expandTraining(page);
     await page.getByRole("checkbox").first().check();
     await page.getByRole("button", { name: "Ustawienia", exact: true }).click();
+    await page.getByRole("button", { name: "Dane", exact: true }).click();
     await expect(page).toHaveTitle("Stara wersja");
     published = true;
     await page

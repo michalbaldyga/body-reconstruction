@@ -1,3 +1,4 @@
+import { usePreference, isString, isAreaId } from "./preferences";
 import { useRef, useState, type PointerEvent, type KeyboardEvent } from "react";
 import {
   areaName,
@@ -23,8 +24,19 @@ export function ProgressChart({
   sessions: Session[];
   profile: Profile;
 }) {
-  const [exerciseId, setExerciseId] = useState("rdl"),
-    [areaId, setAreaId] = useState(1);
+  const [savedExerciseId, setExerciseId] = usePreference(
+      "chart-exercise",
+      "rdl",
+      isString,
+    ),
+    [savedAreaId, setAreaId] = usePreference("chart-area", 1, isAreaId);
+  const availableAreas = profileAreas(profile, true);
+  const exerciseId = exerciseCatalog.some((e) => e.id === savedExerciseId)
+    ? savedExerciseId
+    : "rdl";
+  const areaId = availableAreas.some((a) => a.id === savedAreaId)
+    ? savedAreaId
+    : (availableAreas[0]?.id ?? 1);
   const [showWeight, setShowWeight] = useState(true),
     [showPain, setShowPain] = useState(true),
     [selected, setSelected] = useState<string | null>(null);
@@ -121,7 +133,7 @@ export function ProgressChart({
               setSelected(null);
             }}
           >
-            {profileAreas(profile, true).map((a) => (
+            {availableAreas.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name}
                 {a.archived ? " · archiwum" : ""}
@@ -349,12 +361,12 @@ export function ProgressChart({
           </p>
         </>
       )}
-      {showWeight && !weights.length && (
+      {!!dates.length && showWeight && !weights.length && (
         <p className="footnote">
           Brak wykonanych serii tego ćwiczenia w wybranym zakresie.
         </p>
       )}
-      {showPain && !pain.length && (
+      {!!dates.length && showPain && !pain.length && (
         <p className="footnote">
           Brak pomiarów wybranego obszaru w tym zakresie.
         </p>

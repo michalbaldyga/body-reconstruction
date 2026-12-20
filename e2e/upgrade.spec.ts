@@ -148,11 +148,11 @@ test("edycja, usunięcie i przywrócenie obszaru zachowują dawny pomiar", async
   await page.getByRole("button", { name: "Dodaj obszar", exact: true }).click();
   await navigate(page, "Dziennik");
   await page.getByLabel("Godzina pomiaru").fill("00:00");
-  for (const select of await page.locator(".pain-row select").all())
-    await select.selectOption("2");
+  for (const scale of await page.locator(".pain-scale").all())
+    await scale.getByRole("button", { name: /: 2\/10$/ }).click();
   await page
-    .getByRole("combobox", { name: "Lewe przedramię", exact: true })
-    .selectOption("6");
+    .getByRole("button", { name: "Lewe przedramię: 6/10", exact: true })
+    .click();
   await page
     .getByRole("button", { name: "Zapisz pomiar", exact: true })
     .click();
@@ -182,12 +182,13 @@ test("edycja, usunięcie i przywrócenie obszaru zachowują dawny pomiar", async
   await page.reload();
   await navigate(page, "Dziennik");
   await expect(
-    page.getByRole("combobox", { name: "Przedramię lewe", exact: true }),
+    page.getByRole("group", { name: "Przedramię lewe", exact: true }),
   ).toHaveCount(0);
   await navigate(page, "Historia");
   await expect(page.locator(".history-row")).toContainText(
     "Przedramię lewe: 6",
   );
+  await navigate(page, "Porównanie");
   await page
     .getByLabel("Obszar bólu na wykresie")
     .selectOption({ label: "Przedramię lewe · archiwum" });
@@ -212,8 +213,8 @@ test("edycja, usunięcie i przywrócenie obszaru zachowują dawny pomiar", async
     .check();
   await navigate(page, "Dziennik");
   await expect(
-    page.getByRole("combobox", { name: "Przedramię lewe", exact: true }),
-  ).toHaveValue("6");
+    page.getByRole("button", { name: "Przedramię lewe: 6/10", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
 });
 
 test("niezależny wybór PHT i RDL, prawdziwe daty, dwie skale, zakres i obsługa dotyku", async ({
@@ -262,7 +263,7 @@ test("niezależny wybór PHT i RDL, prawdziwe daty, dwie skale, zakres i obsług
     ),
   });
   await expect(page.getByRole("status")).toContainText("Kopia odtworzona");
-  await navigate(page, "Historia");
+  await navigate(page, "Porównanie");
   await page.getByLabel("Ćwiczenie na wykresie").selectOption("rdl");
   await page.getByLabel("Obszar bólu na wykresie").selectOption("1");
   const chart = page.getByRole("region", { name: "Ciężar i ból", exact: true }),

@@ -8,6 +8,7 @@ export type Exercise = {
   weight: number;
   reps: number;
   step: number;
+  archived?: boolean;
   equipment?: string;
   weightMode?: "total" | "additional";
 };
@@ -563,6 +564,7 @@ export const exerciseCatalog: Exercise[] = [
 ];
 export const builtInExercises = [...exerciseCatalog];
 export const customExerciseSchema = z.object({
+  archived: z.boolean().optional(),
   id: z
     .string()
     .regex(

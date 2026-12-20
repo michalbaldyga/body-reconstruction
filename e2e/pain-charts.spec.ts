@@ -21,8 +21,8 @@ test("trzy wykresy liniowe: brak danych, wartości, klawiatura i przesuwanie pal
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("./");
-  await navigate(page, "Historia");
-  await expect(page.getByRole("region", { name: /^Wykres:/ })).toHaveCount(6);
+  await navigate(page, "Ból");
+  await expect(page.getByRole("region", { name: /^Wykres:/ })).toHaveCount(0);
   await expect(page.getByRole("slider", { name: /^Pomiar bólu:/ })).toHaveCount(
     0,
   );
@@ -41,7 +41,7 @@ test("trzy wykresy liniowe: brak danych, wartości, klawiatura i przesuwanie pal
     ),
   });
   await expect(page.getByRole("status")).toContainText("Kopia odtworzona");
-  await navigate(page, "Historia");
+  await navigate(page, "Ból");
   await expect(page.getByRole("slider", { name: /^Pomiar bólu:/ })).toHaveCount(
     3,
   );
@@ -129,7 +129,7 @@ test("pojedynczy pomiar pozostaje widoczny jako punkt bez NaN", async ({
     ),
   });
   await expect(page.getByRole("status")).toContainText("Kopia odtworzona");
-  await navigate(page, "Historia");
+  await navigate(page, "Ból");
   const chart = page.getByRole("slider", {
     name: "Pomiar bólu: Achilles",
     exact: true,

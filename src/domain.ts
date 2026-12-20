@@ -1,3 +1,4 @@
+import { timerPresetSchema } from "./timerPresets";
 import { z } from "zod";
 // Indeksy pierwszych trzech okolic są stałe dla zgodności ze starymi wpisami.
 export const sites = [
@@ -352,7 +353,9 @@ export const backupSchema = z
       z.literal(3),
       z.literal(4),
       z.literal(5),
+      z.literal(6),
     ]),
+    timerPresets: z.array(timerPresetSchema).max(100).optional(),
     customExercises: z.array(customExerciseSchema).max(500).optional(),
     templates: z.array(templateSchema).max(200).optional(),
     profile: profileSchema.optional(),
@@ -367,6 +370,20 @@ export const backupSchema = z
         message: "Brak biblioteki własnych ćwiczeń",
       });
     const library = data.customExercises ?? [];
+    const presets = data.timerPresets ?? [];
+    if (
+      (data.version >= 6 && !data.timerPresets) ||
+      (data.version < 6 &&
+        (presets.length || library.some((e) => e.archived))) ||
+      new Set(presets.map((p) => p.id)).size !== presets.length ||
+      new Set(presets.map((p) => p.name.toLocaleLowerCase("pl"))).size !==
+        presets.length
+    )
+      ctx.addIssue({
+        code: "custom",
+        message: "Niepoprawne konfiguracje HSR lub wersja kopii",
+      });
+
     const knownExercises = new Set(
       [...builtInExercises, ...library].map((e) => e.id),
     );

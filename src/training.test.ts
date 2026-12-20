@@ -140,3 +140,43 @@ it("nie przenosi dawki ćwiczenia, gdy stary zapis ma wykonaną tylko jedną str
   expect(previousExercise([ended], next, "calf")).toBeUndefined();
   expect(previousExercise([ended], next, "rdl")?.id).toBe(ended.id);
 });
+
+it("copies doses forward to unfinished pairs without changing prior or completed sides", async () => {
+  const { copySetForward } = await import("./training");
+  let original = create();
+  original = updatePairedSet(original, visibleSets(original)[0], {
+    weight: 12.5,
+    reps: 9,
+  });
+  original.sets.find(
+    (s) => s.exerciseId === "calf" && s.index === 1 && s.side === "P",
+  )!.done = true;
+  const copied = copySetForward(original, "calf", 0);
+  expect(
+    copied.sets.filter((s) => s.exerciseId === "calf" && s.index === 1),
+  ).toEqual(
+    original.sets.filter((s) => s.exerciseId === "calf" && s.index === 1),
+  );
+  expect(
+    copied.sets.filter((s) => s.exerciseId === "calf" && s.index === 2),
+  ).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        side: "L",
+        weight: 12.5,
+        reps: 9,
+        done: false,
+      }),
+      expect.objectContaining({
+        side: "P",
+        weight: 12.5,
+        reps: 9,
+        done: false,
+      }),
+    ]),
+  );
+  expect(copied.sets.filter((s) => s.exerciseId !== "calf")).toEqual(
+    original.sets.filter((s) => s.exerciseId !== "calf"),
+  );
+  expect(copySetForward(copied, "calf", 2)).toEqual(copied);
+});

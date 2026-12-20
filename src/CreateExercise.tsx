@@ -1,36 +1,49 @@
+import type { CustomExercise } from "./catalog";
 import { useState } from "react";
-import { createCustomExercise } from "./db";
+import { createCustomExercise, updateCustomExercise } from "./db";
 export function CreateExercise({
   initialName,
+  existing,
+  selectAfterCreate = true,
   onCreated,
   onCancel,
 }: {
   initialName: string;
+  existing?: CustomExercise;
+  selectAfterCreate?: boolean;
   onCreated: (id: string) => void;
   onCancel: () => void;
 }) {
   const [name, setName] = useState(initialName),
-    [equipment, setEquipment] = useState("Inny sprzęt"),
-    [detail, setDetail] = useState("");
-  const [unilateral, setUnilateral] = useState(false),
-    [weightMode, setWeightMode] = useState<"total" | "additional">("total");
+    [equipment, setEquipment] = useState(existing?.equipment ?? "Inny sprzęt"),
+    [detail, setDetail] = useState(existing?.detail ?? "");
+  const [unilateral, setUnilateral] = useState(existing?.unilateral ?? false),
+    [weightMode, setWeightMode] = useState<"total" | "additional">(
+      existing?.weightMode ?? "total",
+    );
   const [saving, setSaving] = useState(false),
     [error, setError] = useState("");
   async function save() {
     setError("");
     setSaving(true);
     try {
-      const entry = await createCustomExercise({
+      const values = {
         name,
         equipment,
         detail,
         unilateral,
         weightMode,
-      });
-      onCreated(entry.id);
+      };
+      if (existing) {
+        await updateCustomExercise({ ...existing, ...values });
+        onCreated(existing.id);
+      } else {
+        const entry = await createCustomExercise(values);
+        onCreated(entry.id);
+      }
     } catch (e) {
       setError(
-        e instanceof Error ? e.message : "Nie udało się dodać ćwiczenia.",
+        e instanceof Error ? e.message : "Nie udało się zapisać ćwiczenia.",
       );
     } finally {
       setSaving(false);
@@ -39,7 +52,9 @@ export function CreateExercise({
   return (
     <section
       className="custom-exercise-form"
-      aria-label="Nowe własne ćwiczenie"
+      aria-label={
+        existing ? "Edytuj własne ćwiczenie" : "Nowe własne ćwiczenie"
+      }
       onKeyDown={(event) => {
         if (
           event.key === "Enter" &&
@@ -51,7 +66,7 @@ export function CreateExercise({
         }
       }}
     >
-      <h3>Nowe własne ćwiczenie</h3>
+      <h3>{existing ? "Edytuj własne ćwiczenie" : "Nowe własne ćwiczenie"}</h3>
       {error && (
         <p role="alert" className="alert">
           {error}
@@ -108,8 +123,9 @@ export function CreateExercise({
         />
       </label>
       <p className="footnote">
-        Nowe ćwiczenie będzie dostępne w bibliotece i kopii danych. Ciężar
-        początkowy: 0 kg.
+        {existing
+          ? "Zmiany dotyczą przyszłych treningów. Dotychczasowe wpisy zachowają nazwę i sposób wykonania z dnia treningu."
+          : "Nowe ćwiczenie będzie dostępne w bibliotece i kopii danych. Ciężar początkowy: 0 kg."}
       </p>
       <div className="actions">
         <button
@@ -117,7 +133,11 @@ export function CreateExercise({
           disabled={saving || !name.trim() || !equipment.trim()}
           onClick={save}
         >
-          Zapisz i wybierz ćwiczenie
+          {existing
+            ? "Zapisz zmiany ćwiczenia"
+            : selectAfterCreate
+              ? "Zapisz i wybierz ćwiczenie"
+              : "Zapisz ćwiczenie"}
         </button>
         <button
           type="button"
@@ -125,7 +145,7 @@ export function CreateExercise({
           className="secondary"
           onClick={onCancel}
         >
-          Anuluj tworzenie ćwiczenia
+          {existing ? "Anuluj edycję ćwiczenia" : "Anuluj tworzenie ćwiczenia"}
         </button>
       </div>
     </section>

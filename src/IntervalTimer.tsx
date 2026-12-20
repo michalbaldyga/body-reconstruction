@@ -1,3 +1,4 @@
+import { TimerPresets } from "./TimerPresets";
 import { useEffect, useRef, useState } from "react";
 import {
   formatTimer,
@@ -258,108 +259,113 @@ export function IntervalTimer({ visible }: { visible: boolean }) {
           </div>
         </div>
       ) : (
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (validTimer(settings)) start();
-          }}
-        >
-          <div className="panel">
-            <h2>Ustawienia zegara</h2>
-            <p>
-              Czasy w sekundach. Wpisz 0, żeby pominąć fazę, przygotowanie lub
-              przerwę.
-            </p>
-            <label>
-              Tryb ćwiczenia
-              <select
-                value={settings.unilateral ? "one" : "both"}
-                onChange={(event) =>
-                  setSettings({
-                    ...settings,
-                    unilateral: event.target.value === "one",
-                  })
-                }
-              >
-                <option value="both">Dwie kończyny jednocześnie</option>
-                <option value="one">Jedna kończyna na raz</option>
-              </select>
-            </label>
-            {settings.unilateral && (
+        <>
+          <TimerPresets settings={settings} onSelect={setSettings} />
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (validTimer(settings)) start();
+            }}
+          >
+            <div className="panel">
+              <h2>Ustawienia zegara</h2>
               <p>
-                Każda seria obejmuje stronę 1, krótką przerwę i stronę 2.
-                Dopiero potem następuje przerwa między seriami.
+                Czasy w sekundach. Wpisz 0, żeby pominąć fazę, przygotowanie lub
+                przerwę.
               </p>
-            )}
-            <div className="timer-settings">
-              {timerFields
-                .filter(([key]) => key !== "sideRest" || settings.unilateral)
-                .map(([key, label, min, max]) => (
-                  <label className={`timer-field timer-${key}`} key={key}>
-                    <span>
-                      {label}
-                      <small>
-                        {key === "reps" || key === "sets"
-                          ? "liczba"
-                          : "sekundy"}
-                      </small>
-                    </span>
-                    <input
-                      aria-label={label}
-                      type="number"
-                      inputMode="numeric"
-                      min={min}
-                      max={max}
-                      step="1"
-                      required
-                      value={Number.isNaN(settings[key]) ? "" : settings[key]}
-                      onChange={(event) =>
-                        setSettings({
-                          ...settings,
-                          [key]:
-                            event.target.value === ""
-                              ? NaN
-                              : Number(event.target.value),
-                        })
-                      }
-                    />
-                  </label>
-                ))}
+              <label>
+                Tryb ćwiczenia
+                <select
+                  value={settings.unilateral ? "one" : "both"}
+                  onChange={(event) =>
+                    setSettings({
+                      ...settings,
+                      unilateral: event.target.value === "one",
+                    })
+                  }
+                >
+                  <option value="both">Dwie kończyny jednocześnie</option>
+                  <option value="one">Jedna kończyna na raz</option>
+                </select>
+              </label>
+              {settings.unilateral && (
+                <p>
+                  Każda seria obejmuje stronę 1, krótką przerwę i stronę 2.
+                  Dopiero potem następuje przerwa między seriami.
+                </p>
+              )}
+              <div className="timer-settings">
+                {timerFields
+                  .filter(([key]) => key !== "sideRest" || settings.unilateral)
+                  .map(([key, label, min, max]) => (
+                    <label className={`timer-field timer-${key}`} key={key}>
+                      <span>
+                        {label}
+                        <small>
+                          {key === "reps" || key === "sets"
+                            ? "liczba"
+                            : "sekundy"}
+                        </small>
+                      </span>
+                      <input
+                        aria-label={label}
+                        type="number"
+                        inputMode="numeric"
+                        min={min}
+                        max={max}
+                        step="1"
+                        required
+                        value={Number.isNaN(settings[key]) ? "" : settings[key]}
+                        onChange={(event) =>
+                          setSettings({
+                            ...settings,
+                            [key]:
+                              event.target.value === ""
+                                ? NaN
+                                : Number(event.target.value),
+                          })
+                        }
+                      />
+                    </label>
+                  ))}
+              </div>
+              <label>
+                Dźwięk
+                <select
+                  aria-label="Dźwięk"
+                  value={settings.sound ? "beep" : "silent"}
+                  onChange={(event) =>
+                    setSettings({
+                      ...settings,
+                      sound: event.target.value === "beep",
+                    })
+                  }
+                >
+                  <option value="beep">Piknięcia co sekundę</option>
+                  <option value="silent">Cisza</option>
+                </select>
+              </label>
+              {!validTimer(settings) && (
+                <p role="alert">
+                  Wpisz całkowite wartości w dozwolonym zakresie. Powtórzenia i
+                  serie: 1–100, czasy: 0–3600 s. Przynajmniej jedna faza ruchu
+                  musi trwać dłużej niż 0 sekund.
+                </p>
+              )}
             </div>
-            <label>
-              Dźwięk
-              <select
-                aria-label="Dźwięk"
-                value={settings.sound ? "beep" : "silent"}
-                onChange={(event) =>
-                  setSettings({
-                    ...settings,
-                    sound: event.target.value === "beep",
-                  })
-                }
-              >
-                <option value="beep">Piknięcia co sekundę</option>
-                <option value="silent">Cisza</option>
-              </select>
-            </label>
-            {!validTimer(settings) && (
-              <p role="alert">
-                Wpisz całkowite wartości w dozwolonym zakresie. Powtórzenia i
-                serie: 1–100, czasy: 0–3600 s. Przynajmniej jedna faza ruchu
-                musi trwać dłużej niż 0 sekund.
-              </p>
-            )}
-          </div>
-          <div className="panel timer-summary">
-            <div>
-              <span>Łączny czas</span>
-              <strong>{validTimer(settings) ? formatTimer(total) : "—"}</strong>
+            <div className="panel timer-summary">
+              <div>
+                <span>Łączny czas</span>
+                <strong>
+                  {validTimer(settings) ? formatTimer(total) : "—"}
+                </strong>
+              </div>
+              <button disabled={!validTimer(settings)} type="submit">
+                Start
+              </button>
             </div>
-            <button disabled={!validTimer(settings)} type="submit">
-              Start
-            </button>
-          </div>
-        </form>
+          </form>
+        </>
       )}
       <p className="footnote">
         Przygotowanie jest przed pierwszą serią. Przerwy są tylko między

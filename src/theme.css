@@ -506,3 +506,84 @@ footer {
     display: none;
   }
 }
+
+/* Compact, touch-friendly diary and library controls. */
+.pain-rating {
+  border: 0;
+  border-bottom: 1px solid var(--border, #363b38);
+  padding: 18px 0;
+  margin: 0;
+  min-width: 0;
+}
+.pain-rating legend {
+  font-weight: 650;
+  padding: 0;
+}
+.pain-rating legend small {
+  color: #a7afa8;
+  font-weight: 400;
+  margin-left: 8px;
+}
+.pain-scale {
+  display: grid;
+  grid-template-columns: repeat(11, minmax(0, 1fr));
+  gap: 5px;
+}
+.pain-scale button {
+  min-width: 0;
+  padding: 12px 0;
+  min-height: 44px;
+  font-variant-numeric: tabular-nums;
+}
+.pain-scale button[aria-pressed="true"] {
+  outline: 2px solid #b9ed91;
+  outline-offset: 2px;
+}
+.pain-rating .text-button {
+  padding-left: 0;
+  margin-top: 6px;
+}
+.copy-series {
+  padding: 0 16px 14px;
+  display: grid;
+  gap: 6px;
+}
+.copy-series button {
+  width: fit-content;
+  font-size: 13px;
+}
+.copy-series small {
+  color: #a7afa8;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.monitor-range {
+  max-width: 340px;
+  margin: 20px 0;
+}
+.subnav {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.timer-presets details {
+  margin-top: 14px;
+}
+.timer-presets details label {
+  margin-top: 14px;
+}
+.preset-list:empty {
+  display: none;
+}
+@media (max-width: 420px) {
+  .pain-scale {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .pain-scale button {
+    font-size: 13px;
+    border-radius: 7px;
+  }
+  .pain-rating {
+    padding-bottom: 22px;
+  }
+}

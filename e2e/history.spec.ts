@@ -69,8 +69,8 @@ test("wspólne serie, dodawanie i edycja historii oraz znaczniki kalendarza", as
     await page.getByRole("button", { name: "Poprzedni miesiąc" }).click();
   await cell.click();
   await page.getByRole("button", { name: "Dodaj ból", exact: true }).click();
-  for (const select of await page.locator(".pain-row select").all())
-    await select.selectOption("2");
+  for (const scale of await page.locator(".pain-scale").all())
+    await scale.getByRole("button", { name: /: 2\/10$/ }).click();
   await page
     .getByRole("button", { name: "Zapisz pomiar", exact: true })
     .click();
@@ -82,7 +82,11 @@ test("wspólne serie, dodawanie i edycja historii oraz znaczniki kalendarza", as
   await expect(cell.locator(".pain-dot")).toHaveCount(1);
   await cell.click();
   await page.getByRole("button", { name: "Edytuj ból", exact: true }).click();
-  await page.locator(".pain-row select").first().selectOption("3");
+  await page
+    .locator(".pain-scale")
+    .first()
+    .getByRole("button", { name: /: 3\/10$/ })
+    .click();
   page.once("dialog", (dialog) => dialog.accept());
   await page
     .getByRole("button", { name: "Zapisz pomiar", exact: true })

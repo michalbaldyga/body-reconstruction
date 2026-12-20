@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
 for (const version of [1, 2, 3]) {
-  test(`import rzeczywistego formatu v${version}: historia, aktywny trening, brak dopisanych ocen, eksport v5`, async ({
+  test(`import rzeczywistego formatu v${version}: historia, aktywny trening, brak dopisanych ocen, eksport v6`, async ({
     page,
   }) => {
     const fixture = resolve(`e2e/fixtures/backup-v${version}.json`);
@@ -15,7 +15,7 @@ for (const version of [1, 2, 3]) {
     await page.locator("input[type=file]").setInputFiles(fixture);
     await expect(page.getByRole("status")).toContainText("Kopia odtworzona");
     await page.reload();
-    await navigate(page, "Historia");
+    await navigate(page, "Ból");
     await expect(
       page.getByRole("slider", { name: "Pomiar bólu: Achilles", exact: true }),
     ).toHaveAttribute("aria-valuetext", /1\/10/);
@@ -30,7 +30,8 @@ for (const version of [1, 2, 3]) {
     ).toHaveAttribute("aria-valuetext", /8\/10/);
     await expect(
       page.getByRole("region", { name: "Wykres: Czworoboczny", exact: true }),
-    ).toContainText("Brak pomiarów");
+    ).toHaveCount(0);
+    await navigate(page, "Historia");
     await expect(
       page.getByText("Notatka pomiaru", { exact: false }),
     ).toBeVisible();
@@ -75,7 +76,7 @@ for (const version of [1, 2, 3]) {
     const exported = JSON.parse(
       await readFile((await (await downloading).path())!, "utf8"),
     );
-    expect(exported.version).toBe(5);
+    expect(exported.version).toBe(6);
     expect(exported.logs).toEqual(old.logs);
     expect(exported.sessions).toEqual(old.sessions);
     if (version >= 2) expect(exported.templates).toEqual(old.templates);

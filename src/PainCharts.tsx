@@ -260,15 +260,27 @@ export function PainCharts({
         rzeczywiste odstępy między dniami; linia przerywana oznacza brak
         pomiarów pomiędzy wpisami.
       </p>
-      {selectedSites.map((site) => (
-        <PainChart
-          key={site}
-          name={areaName(profile, site)}
-          logs={recent.filter((log) => painValue(log, site) !== undefined)}
-          site={site}
-          color={["#91d5a7", "#c3d994", "#efb47c"][site % 3]}
-        />
-      ))}
+      {!selectedSites.some((site) =>
+        recent.some((log) => painValue(log, site) !== undefined),
+      ) && (
+        <p className="chart-empty">
+          Brak ocen bólu w tym zakresie. Dodaj pomiar w Dzienniku lub zmień
+          zakres dat.
+        </p>
+      )}
+      {selectedSites
+        .filter((site) =>
+          recent.some((log) => painValue(log, site) !== undefined),
+        )
+        .map((site) => (
+          <PainChart
+            key={site}
+            name={areaName(profile, site)}
+            logs={recent.filter((log) => painValue(log, site) !== undefined)}
+            site={site}
+            color={["#91d5a7", "#c3d994", "#efb47c"][site % 3]}
+          />
+        ))}
     </section>
   );
 }

@@ -57,7 +57,7 @@ describe("biblioteka i kopia v5", () => {
     );
     expect(sessionSchema.safeParse(replaced).success).toBe(true);
     const before = await exportBackup();
-    expect(before.version).toBe(5);
+    expect(before.version).toBe(6);
     expect(backupSchema.safeParse(before).success).toBe(true);
     setCustomExercises([]);
     expect(sessionSchema.safeParse(s).success).toBe(true);
@@ -200,4 +200,33 @@ it("odrzuca plan sesji z brakującą definicją, nawet jeśli pominięto jej wsz
       ],
     }).success,
   ).toBe(false);
+});
+
+it("editing and archiving a custom exercise preserves historic definitions and backup", async () => {
+  const { updateCustomExercise } = await import("./db");
+  const exercise = await createCustomExercise({
+    name: "Moje wiosło",
+    equipment: "Guma",
+    detail: "",
+    unilateral: false,
+    weightMode: "total",
+  });
+  const session = addSessionExercise(newSession({}), exercise.id);
+  await db.sessions.put(session);
+  await updateCustomExercise({
+    ...exercise,
+    name: "Wiosło po zmianie",
+    unilateral: true,
+    archived: true,
+  });
+  expect(exerciseById(exercise.id).archived).toBe(true);
+  const stored = (await db.sessions.get(session.id))!;
+  expect(sessionExercises(stored).find((e) => e.id === exercise.id)?.name).toBe(
+    "Moje wiosło",
+  );
+  expect(sessionSchema.safeParse(stored).success).toBe(true);
+  const backup = await exportBackup();
+  await importBackup(backup);
+  expect(exerciseById(exercise.id).archived).toBe(true);
+  expect((await db.sessions.get(session.id))?.sets).toEqual(session.sets);
 });

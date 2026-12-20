@@ -158,3 +158,27 @@ export function finishSession(
     throw Error("Zaznacz co najmniej jedną wykonaną serię przed zakończeniem.");
   return sessionSchema.parse({ ...session, ended });
 }
+
+// A completed side protects the entire pair from being overwritten.
+export function copySetForward(
+  session: Session,
+  exerciseId: string,
+  index: number,
+): Session {
+  const source = visibleSets(session).find(
+    (s) => s.exerciseId === exerciseId && s.index === index,
+  );
+  if (!source) return session;
+  return sessionSchema.parse({
+    ...session,
+    sets: session.sets.map((row) =>
+      row.exerciseId === exerciseId &&
+      row.index > index &&
+      !session.sets.some(
+        (s) => s.exerciseId === exerciseId && s.index === row.index && s.done,
+      )
+        ? { ...row, weight: source.weight, reps: source.reps }
+        : row,
+    ),
+  });
+}

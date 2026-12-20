@@ -32,6 +32,7 @@ export function ExercisePicker({
       .replaceAll("ł", "l");
   const results = exerciseCatalog.filter(
     (e) =>
+      !e.archived &&
       !excluded.includes(e.id) &&
       (!equipment || e.equipment === equipment) &&
       normalize(e.name + " " + e.detail + " " + e.id).includes(
