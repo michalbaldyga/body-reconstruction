@@ -29,6 +29,7 @@ import {
 import "./style.css";
 import "./training.css";
 import "./theme.css";
+import "./hsr-timer.css";
 import { SessionFields } from "./SessionFields";
 import { AreaSettings } from "./AreaSettings";
 import { Training } from "./Training";

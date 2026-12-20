@@ -1,0 +1,94 @@
+/* Keep phase colors scoped to HSR so the shared theme cannot flatten them. */
+.hsr-timer {
+  --phase-color: #b9ed91;
+  --phase-surface: #202c1b;
+  --phase-border: #536e3c;
+}
+.hsr-timer .timer-prepare {
+  --phase-color: #7dd9e7;
+  --phase-surface: #152a30;
+  --phase-border: #35636c;
+}
+.hsr-timer .timer-move1,
+.hsr-timer .timer-done {
+  --phase-color: #b9ed91;
+  --phase-surface: #22301b;
+  --phase-border: #536e3c;
+}
+.hsr-timer .timer-hold {
+  --phase-color: #f0c36d;
+  --phase-surface: #302817;
+  --phase-border: #756037;
+}
+.hsr-timer .timer-move2 {
+  --phase-color: #b4baff;
+  --phase-surface: #24253b;
+  --phase-border: #5b5e8b;
+}
+.hsr-timer .timer-rest {
+  --phase-color: #70d6b4;
+  --phase-surface: #142c26;
+  --phase-border: #386e5b;
+}
+.hsr-timer .timer-sideRest,
+.hsr-timer .timer-switch {
+  --phase-color: #f4af9e;
+  --phase-surface: #34231f;
+  --phase-border: #80594e;
+}
+.hsr-timer .timer-reps {
+  --phase-color: #9dc5ff;
+  --phase-surface: #1b2939;
+  --phase-border: #4a6384;
+}
+.hsr-timer .timer-sets {
+  --phase-color: #e9b5e3;
+  --phase-surface: #302238;
+  --phase-border: #755775;
+}
+.hsr-timer .timer-field {
+  background: var(--phase-surface);
+  border: 1px solid var(--phase-border);
+  border-left: 4px solid var(--phase-color);
+}
+.hsr-timer .timer-field > span {
+  color: #edf2e8;
+}
+.hsr-timer .timer-field small {
+  color: var(--phase-color);
+}
+.hsr-timer .timer-field input[type="number"] {
+  background: #101714;
+  border-color: var(--phase-border);
+  color: var(--phase-color);
+  font-size: 22px;
+  font-weight: 650;
+}
+.hsr-timer .timer-field input:focus-visible {
+  outline-color: var(--phase-color);
+}
+.hsr-timer .timer-display {
+  background: var(--phase-surface);
+  border-color: var(--phase-border);
+  border-top: 5px solid var(--phase-color);
+}
+.hsr-timer .timer-display h2,
+.hsr-timer .timer-display .timer-clock {
+  color: var(--phase-color);
+}
+.hsr-timer .timer-display progress {
+  accent-color: var(--phase-color);
+}
+.hsr-timer .timer-display progress::-webkit-progress-value {
+  background: var(--phase-color);
+}
+.hsr-timer .timer-counts > span {
+  border: 1px solid var(--phase-border);
+  border-radius: 10px;
+  background: #111915;
+  padding: 10px 18px;
+  color: #bcc9b4;
+}
+.hsr-timer .timer-counts b {
+  color: #f0f3ed;
+}
